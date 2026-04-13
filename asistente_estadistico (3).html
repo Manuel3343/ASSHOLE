@@ -1,0 +1,2156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Asistente Estadístico — Gobernación de Antioquia</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0d0f14;
+  --surface: #161920;
+  --surface2: #1e222d;
+  --border: #2a2f3e;
+  --accent: #e8c547;
+  --accent2: #5e9cf5;
+  --accent3: #f56e6e;
+  --text: #e8eaf0;
+  --muted: #7a8099;
+  --green: #4ecb82;
+  --radius: 12px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 15px; }
+body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+
+nav {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(13,15,20,0.95);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center;
+}
+.nav-logo { padding: 14px 22px; font-family: 'DM Serif Display', serif; font-size: 1rem; color: var(--accent); border-right: 1px solid var(--border); white-space: nowrap; }
+.nav-logo span { color: var(--text); font-size: 0.7rem; display: block; font-family: 'DM Sans', sans-serif; font-weight: 300; opacity: 0.55; }
+.nav-tabs { display: flex; flex: 1; overflow-x: auto; }
+.nav-tab {
+  padding: 16px 18px; font-size: 0.76rem; font-weight: 500; letter-spacing: 0.07em;
+  text-transform: uppercase; color: var(--muted); cursor: pointer;
+  border: none; background: none; border-bottom: 2px solid transparent; transition: all 0.2s; white-space: nowrap;
+}
+.nav-tab:hover { color: var(--text); }
+.nav-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.nav-tab.locked { opacity: 0.3; cursor: not-allowed; pointer-events: none; }
+.nav-tab.locked::after { content: ' 🔒'; font-size: 0.6rem; }
+#navBadge { display:none; padding: 0 16px; align-items: center; gap: 8px; margin-left: auto; }
+#navBadgeDot { width:7px;height:7px;border-radius:50%;background:#4ecb82;box-shadow:0 0 6px #4ecb82; }
+#navBadgeText { font-size:0.7rem;font-family:'DM Mono',monospace;color:#4ecb82;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.apikey-bar { background:rgba(232,197,71,0.07);border-bottom:1px solid rgba(232,197,71,0.2);padding:8px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap; }
+.apikey-bar label { font-size:0.73rem;color:var(--accent);font-family:'DM Mono',monospace;white-space:nowrap; }
+.apikey-bar input { flex:1;max-width:380px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:6px 12px;color:var(--text);font-family:'DM Mono',monospace;font-size:0.78rem;outline:none; }
+.apikey-bar input:focus { border-color:var(--accent); }
+.apikey-bar .status { font-size:0.72rem;font-family:'DM Mono',monospace;padding:4px 10px;border-radius:10px; }
+.apikey-bar .status.ok { background:rgba(78,203,130,0.15);color:#4ecb82;border:1px solid rgba(78,203,130,0.3); }
+.apikey-bar .status.no { background:rgba(245,110,110,0.15);color:#f56e6e;border:1px solid rgba(245,110,110,0.3); }
+.apikey-bar .status.loc { background:rgba(94,156,245,0.15);color:#5e9cf5;border:1px solid rgba(94,156,245,0.3); }
+
+.section { display: none; padding: 32px 24px; max-width: 1100px; margin: 0 auto; }
+.section.active { display: block; }
+
+/* ── CARDS ── */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; margin-bottom: 20px; }
+.card-title { font-family: 'DM Serif Display', serif; font-size: 1.05rem; margin-bottom: 16px; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+
+/* ── DROP ZONE ── */
+.drop-zone {
+  border: 2px dashed var(--border); border-radius: var(--radius);
+  padding: 40px 20px; text-align: center; cursor: pointer;
+  background: var(--surface2); transition: all 0.2s;
+}
+.drop-zone:hover, .drop-zone.over { border-color: var(--accent); background: rgba(232,197,71,0.04); box-shadow: 0 0 0 3px rgba(232,197,71,0.08); }
+.drop-icon { font-size: 3rem; margin-bottom: 10px; }
+.drop-text { color: var(--muted); font-size: 0.9rem; line-height: 1.7; }
+.drop-text strong { color: var(--accent); }
+.drop-text small { font-family: 'DM Mono', monospace; font-size: 0.75rem; }
+
+/* ── BUTTONS ── */
+.btn { background: var(--accent); color: #0d0f14; border: none; border-radius: 8px; padding: 11px 20px; font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 0.87rem; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+.btn:hover { background: #f0d060; transform: translateY(-1px); }
+.btn:active { transform: none; }
+.btn.sec { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+.btn.sec:hover { background: var(--border); }
+.btn.blue { background: var(--accent2); color: white; }
+.btn.blue:hover { filter: brightness(1.15); }
+
+/* ── STATS ── */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap: 12px; margin-bottom: 20px; }
+.stat-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; text-align: center; }
+.stat-val { font-family: 'DM Serif Display', serif; font-size: 1.7rem; color: var(--accent); }
+.stat-lbl { font-size: 0.7rem; color: var(--muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* ── INPUTS ── */
+select, input[type=text], input[type=number], textarea {
+  background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 10px 14px; color: var(--text); font-family: 'DM Sans', sans-serif;
+  font-size: 0.88rem; outline: none; transition: border-color 0.2s;
+}
+select:focus, input:focus, textarea:focus { border-color: var(--accent); }
+select { cursor: pointer; }
+textarea { resize: vertical; }
+
+/* ── CHAT ── */
+.chat-box { height: 420px; overflow-y: auto; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 12px; scroll-behavior: smooth; }
+.chat-box::-webkit-scrollbar { width: 4px; }
+.chat-box::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+.msg { max-width: 85%; padding: 12px 16px; border-radius: 10px; font-size: 0.87rem; line-height: 1.55; animation: fadeUp 0.3s ease; }
+@keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+.msg.user { align-self: flex-end; background: var(--accent); color: #0d0f14; font-weight: 500; border-bottom-right-radius: 3px; }
+.msg.bot { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); color: var(--text); border-bottom-left-radius: 3px; }
+.msg.bot table { width:100%;border-collapse:collapse;margin-top:10px;font-size:0.8rem; }
+.msg.bot th { background:var(--surface2);padding:6px 8px;text-align:left;color:var(--accent);font-weight:500; }
+.msg.bot td { padding:5px 8px;border-top:1px solid var(--border); }
+.chat-input-row { display:flex;gap:10px;margin-top:12px; }
+.chat-input { flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 16px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:0.9rem;outline:none;transition:border-color 0.2s; }
+.chat-input:focus { border-color:var(--accent); }
+.chat-input::placeholder { color:var(--muted); }
+
+.suggestions { display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px; }
+.suggestion { background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:6px 14px;font-size:0.77rem;color:var(--muted);cursor:pointer;transition:all 0.15s; }
+.suggestion:hover { border-color:var(--accent);color:var(--accent); }
+
+/* ── CHART ── */
+.chart-wrap { background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-top:16px;position:relative; }
+.chart-title { font-size:0.75rem;color:var(--muted);margin-bottom:14px;text-transform:uppercase;letter-spacing:0.07em; }
+
+/* ── TABLE ── */
+.data-table { width:100%;border-collapse:collapse;font-size:0.82rem; }
+.data-table th { background:var(--surface2);padding:8px 10px;text-align:left;color:var(--accent);font-weight:500;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.06em;border-bottom:1px solid var(--border); }
+.data-table td { padding:7px 10px;border-top:1px solid rgba(255,255,255,0.03); }
+.data-table tr:hover td { background:rgba(255,255,255,0.02); }
+
+/* ── MAPPING GRID ── */
+.col-badge { background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:0.8rem; }
+.col-badge .col-name { font-family:'DM Mono',monospace;color:var(--accent2);font-size:0.73rem;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.col-badge .col-type { font-size:0.7rem;color:var(--muted); }
+.col-badge select { padding:4px 8px;font-size:0.75rem;width:100%;margin-top:6px; }
+
+/* ── REPORTE ── */
+.rep-header { border-bottom:2px solid var(--accent);padding-bottom:16px;margin-bottom:20px; }
+.rep-header h2 { font-family:'DM Serif Display',serif;font-size:1.4rem;color:var(--accent); }
+.rep-section h3 { font-size:0.73rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin:18px 0 6px; }
+.rep-section p { color:var(--text);line-height:1.75;margin-bottom:10px; }
+.rep-section ul, .rep-section ol { padding-left:18px;margin-bottom:10px; }
+.rep-section li { color:var(--text);line-height:1.7;margin-bottom:4px; }
+.rep-section strong { color:var(--accent); }
+.rep-section table { width:100%;border-collapse:collapse;margin:12px 0;font-size:0.82rem; }
+.rep-section th { background:var(--surface2);padding:7px 10px;text-align:left;color:var(--accent);font-weight:500;border-bottom:1px solid var(--border); }
+.rep-section td { padding:6px 10px;border-top:1px solid rgba(255,255,255,0.04); }
+.rep-alert { background:rgba(232,197,71,0.08);border:1px solid rgba(232,197,71,0.25);border-radius:8px;padding:10px 14px;font-size:0.84rem;color:var(--text);margin:12px 0; }
+.rep-divider { height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);margin:22px 0; }
+
+/* ── GRAFICADOR ── */
+.tipo-btn { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:12px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;transition:all 0.15s;font-family:'DM Sans',sans-serif; }
+.tipo-btn:hover, .tipo-btn.active { border-color:var(--accent);background:rgba(232,197,71,0.08);color:var(--accent);box-shadow:0 0 0 1px var(--accent); }
+
+/* ── LOADING ── */
+.loading { display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.85rem; }
+.dot { width:6px;height:6px;border-radius:50%;background:var(--accent);animation:pulse 1.2s ease-in-out infinite; }
+.dot:nth-child(2){animation-delay:.2s;}.dot:nth-child(3){animation-delay:.4s;}
+@keyframes pulse{0%,100%{opacity:.3;transform:scale(.8);}50%{opacity:1;transform:scale(1.1);}}
+
+/* ── INTRO CARDS ── */
+.intro-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:20px; }
+.intro-card { background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:18px; }
+.intro-card .ic-icon { font-size:1.5rem;margin-bottom:8px; }
+.intro-card .ic-title { font-weight:600;font-size:0.9rem;margin-bottom:6px; }
+.intro-card .ic-text { font-size:0.82rem;color:var(--muted);line-height:1.55; }
+
+.sep { height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);margin:18px 0; }
+::-webkit-scrollbar{width:6px;} ::-webkit-scrollbar-track{background:var(--bg);} ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+@media(max-width:600px){.section{padding:20px 14px;}.stats-grid{grid-template-columns:1fr 1fr;}}
+
+/* ── DASHBOARD LAYOUT ── */
+.dash-grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px;}
+.dash-grid3{display:grid;grid-template-columns:2fr 1fr;gap:18px;margin-bottom:18px;}
+@media(max-width:700px){.dash-grid2,.dash-grid3{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">Asistente Estadístico<span>Gobernación de Antioquia</span></div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showTab('cargar',this)">📂 Cargar datos</button>
+    <button class="nav-tab locked" id="tabChat"    onclick="showTab('chat',this)">💬 Chatbot IA</button>
+    <button class="nav-tab locked" id="tabReporte" onclick="showTab('reporte',this)">📄 Reporte PDF</button>
+    <button class="nav-tab locked" id="tabDash"    onclick="showTab('dashboard',this)">🗂️ Dashboard</button>
+    <button class="nav-tab locked" id="tabExplorer"onclick="showTab('explorer',this)">📊 Explorador</button>
+    <button class="nav-tab locked" id="tabGraf"   onclick="showTab('graficar',this)">🎨 Graficar</button>
+  </div>
+  <div id="navBadge"><span id="navBadgeDot"></span><span id="navBadgeText"></span></div>
+</nav>
+<div class="apikey-bar" id="configBar">
+  <label>🔑 API:</label>
+  <select id="apiProvider" onchange="onProviderChange()" style="padding:5px 10px;font-size:0.78rem;min-width:130px;">
+    <option value="anthropic">Anthropic (Claude)</option>
+    <option value="openai">OpenAI (GPT)</option>
+    <option value="groq">Groq (Llama/Mixtral)</option>
+    <option value="mistral">Mistral AI</option>
+    <option value="openrouter">OpenRouter</option>
+    <option value="custom">URL personalizada</option>
+  </select>
+  <input type="password" id="apiKeyInput" placeholder="Pega tu API key aquí..." oninput="onApiKeyChange()" autocomplete="off" style="flex:1;max-width:320px;">
+  <input type="text" id="apiModelBar" placeholder="Modelo (opcional)" oninput="onApiKeyChange()" autocomplete="off" style="width:200px;display:none;">
+  <span class="status loc" id="apiStatus">⚡ Sin IA</span>
+  <button class="btn sec" onclick="toggleConfigPanel()" style="padding:5px 12px;font-size:0.75rem;">⚙ Config</button>
+  <button class="btn sec" onclick="toggleEditMode()" id="btnEdit" style="padding:5px 12px;font-size:0.75rem;">✏️ Editar app</button>
+</div>
+
+<!-- CONFIG PANEL (collapsible) -->
+<div id="configPanel" style="display:none;background:rgba(30,34,45,0.98);border-bottom:1px solid var(--border);padding:16px 24px;">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;max-width:1100px;margin:0 auto;">
+    <div>
+      <div style="font-size:0.72rem;color:var(--muted);font-family:'DM Mono',monospace;margin-bottom:8px;">PROVEEDOR DE IA</div>
+      <div style="font-size:0.82rem;color:var(--text);line-height:1.7;" id="providerHelp">Selecciona un proveedor arriba.</div>
+    </div>
+    <div>
+      <div style="font-size:0.72rem;color:var(--muted);font-family:'DM Mono',monospace;margin-bottom:8px;">MODELO A USAR</div>
+      <input type="text" id="modelInput" placeholder="ej: claude-sonnet-4-20250514" style="width:100%;" oninput="onApiKeyChange()">
+      <div style="font-size:0.7rem;color:var(--muted);margin-top:4px;" id="modelSuggestion"></div>
+    </div>
+    <div>
+      <div style="font-size:0.72rem;color:var(--muted);font-family:'DM Mono',monospace;margin-bottom:8px;">URL PERSONALIZADA (solo proveedor "personalizada")</div>
+      <input type="url" id="apiUrlCustom" placeholder="https://api.example.com/v1/messages" style="width:100%;" oninput="onApiKeyChange()">
+    </div>
+    <div>
+      <div style="font-size:0.72rem;color:var(--muted);font-family:'DM Mono',monospace;margin-bottom:8px;">TEMPERATURA (creatividad)</div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <input type="range" id="tempSlider" min="0" max="1" step="0.1" value="0.3" oninput="document.getElementById('tempVal').textContent=this.value" style="flex:1;accent-color:var(--accent);">
+        <span id="tempVal" style="font-family:'DM Mono',monospace;color:var(--accent);font-size:0.82rem;min-width:24px;">0.3</span>
+      </div>
+    </div>
+  </div>
+  <div style="margin-top:12px;max-width:1100px;margin:12px auto 0;font-size:0.72rem;color:var(--muted);">
+    ⚠ La API key solo vive en memoria del navegador y nunca se guarda ni se envía a ningún servidor intermedio. Las solicitudes van directamente al proveedor elegido.
+  </div>
+</div>
+
+<!-- EDIT MODE PANEL -->
+<div id="editPanel" style="display:none;background:rgba(22,25,32,0.99);border-bottom:2px solid var(--accent);padding:20px 24px;">
+  <div style="max-width:1100px;margin:0 auto;">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+      <span style="font-size:1rem;font-weight:600;color:var(--accent);">✏️ Modo Edición — Personaliza la aplicación</span>
+      <button class="btn sec" onclick="toggleEditMode()" style="margin-left:auto;padding:6px 14px;font-size:0.78rem;">✕ Cerrar</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;">
+      <div>
+        <label style="font-size:0.72rem;color:var(--muted);font-family:'DM Mono',monospace;">NOMBRE DE LA APP</label>
+        <input type="text" id="editAppName" value="Asistente Estadístico" oninput="applyEdits()" style="width:100%;margin-top:4px;">
+      </div>
+      <div>
+        <label style="font-size:0.72rem;color:var(--muted);font-family:'DM Mono',monospace;">SUBTÍTULO / INSTITUCIÓN</label>
+        <input type="text" id="editAppSub" value="Gobernación de Antioquia" oninput="applyEdits()" style="width:100%;margin-top:4px;">
+      </div>
+      <div>
+        <label style="font-size:0.72rem;color:var(--muted);font-family:'DM Mono',monospace;">COLOR PRINCIPAL</label>
+        <div style="display:flex;gap:8px;margin-top:4px;align-items:center;">
+          <input type="color" id="editAccent" value="#e8c547" oninput="applyEdits()" style="width:44px;height:36px;border:none;border-radius:6px;cursor:pointer;background:none;">
+          <input type="text" id="editAccentHex" value="#e8c547" oninput="syncColorHex()" style="flex:1;font-family:'DM Mono',monospace;font-size:0.82rem;">
+        </div>
+      </div>
+      <div>
+        <label style="font-size:0.72rem;color:var(--muted);font-family:'DM Mono',monospace;">COLOR FONDO</label>
+        <div style="display:flex;gap:8px;margin-top:4px;align-items:center;">
+          <input type="color" id="editBg" value="#0d0f14" oninput="applyEdits()" style="width:44px;height:36px;border:none;border-radius:6px;cursor:pointer;background:none;">
+          <input type="text" id="editBgHex" value="#0d0f14" oninput="syncBgHex()" style="flex:1;font-family:'DM Mono',monospace;font-size:0.82rem;">
+        </div>
+      </div>
+      <div>
+        <label style="font-size:0.72rem;color:var(--muted);font-family:'DM Mono',monospace;">NOMBRE PESTAÑA: CARGAR</label>
+        <input type="text" id="editTab0" value="📂 Cargar datos" oninput="applyTabNames()" style="width:100%;margin-top:4px;">
+      </div>
+      <div>
+        <label style="font-size:0.72rem;color:var(--muted);font-family:'DM Mono',monospace;">NOMBRE PESTAÑA: CHATBOT</label>
+        <input type="text" id="editTab1" value="💬 Chatbot IA" oninput="applyTabNames()" style="width:100%;margin-top:4px;">
+      </div>
+      <div>
+        <label style="font-size:0.72rem;color:var(--muted);font-family:'DM Mono',monospace;">NOMBRE PESTAÑA: REPORTE</label>
+        <input type="text" id="editTab2" value="📄 Reporte PDF" oninput="applyTabNames()" style="width:100%;margin-top:4px;">
+      </div>
+      <div>
+        <label style="font-size:0.72rem;color:var(--muted);font-family:'DM Mono',monospace;">NOMBRE PESTAÑA: DASHBOARD</label>
+        <input type="text" id="editTab3" value="🗂️ Dashboard" oninput="applyTabNames()" style="width:100%;margin-top:4px;">
+      </div>
+      <div>
+        <label style="font-size:0.72rem;color:var(--muted);font-family:'DM Mono',monospace;">NOMBRE PESTAÑA: EXPLORADOR</label>
+        <input type="text" id="editTab4" value="📊 Explorador" oninput="applyTabNames()" style="width:100%;margin-top:4px;">
+      </div>
+      <div>
+        <label style="font-size:0.72rem;color:var(--muted);font-family:'DM Mono',monospace;">NOMBRE PESTAÑA: GRAFICAR</label>
+        <input type="text" id="editTab5" value="🎨 Graficar" oninput="applyTabNames()" style="width:100%;margin-top:4px;">
+      </div>
+      <div>
+        <label style="font-size:0.72rem;color:var(--muted);font-family:'DM Mono',monospace;">TÍTULO PÁGINA (pestaña navegador)</label>
+        <input type="text" id="editPageTitle" value="Asistente Estadístico" oninput="applyEdits()" style="width:100%;margin-top:4px;">
+      </div>
+      <div>
+        <label style="font-size:0.72rem;color:var(--muted);font-family:'DM Mono',monospace;">TEXTO INTRO (página de carga)</label>
+        <input type="text" id="editIntroTitle" value="Automatización e Inteligencia Artificial" oninput="applyEdits()" style="width:100%;margin-top:4px;">
+      </div>
+    </div>
+    <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
+      <button class="btn" onclick="exportConfig()" style="font-size:0.8rem;padding:8px 16px;">💾 Guardar configuración (JSON)</button>
+      <label class="btn sec" style="font-size:0.8rem;padding:8px 16px;cursor:pointer;">📂 Cargar configuración
+        <input type="file" accept=".json" style="display:none;" onchange="importConfig(event)">
+      </label>
+      <button class="btn sec" onclick="resetConfig()" style="font-size:0.8rem;padding:8px 16px;">↩ Restablecer por defecto</button>
+    </div>
+  </div>
+</div>
+<div id="tab-cargar" class="section active">
+
+  <!-- Sin datos -->
+  <div id="noDataPanel">
+    <div style="text-align:center;padding:50px 24px 32px;margin-bottom:32px;border-bottom:1px solid var(--border);position:relative;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(232,197,71,0.06) 0%,transparent 70%);pointer-events:none;"></div>
+      <h1 style="font-family:'DM Serif Display',serif;font-size:2.6rem;line-height:1.1;margin-bottom:12px;background:linear-gradient(135deg,var(--text) 0%,var(--accent) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">Automatización e<br>Inteligencia Artificial</h1>
+      <p style="color:var(--muted);font-size:1rem;max-width:500px;margin:0 auto 22px;line-height:1.6;">Carga tu archivo y todas las pestañas — Chatbot, Reportes, Dashboard, Explorador y Graficador — trabajarán automáticamente con tus datos.</p>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+        <span style="background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:4px 12px;font-size:0.72rem;font-family:'DM Mono',monospace;color:var(--muted);">Excel · CSV · JSON</span>
+        <span style="background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:4px 12px;font-size:0.72rem;font-family:'DM Mono',monospace;color:var(--muted);">Texto pegado</span>
+        <span style="background:var(--surface2);border:1px solid rgba(78,203,130,0.3);border-radius:20px;padding:4px 12px;font-size:0.72rem;font-family:'DM Mono',monospace;color:var(--green);">Análisis automático con IA</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📂 Cargar archivo</div>
+      <div class="drop-zone" id="dz" onclick="document.getElementById('fileInput').click()" ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="dzDrop(event)">
+        <div class="drop-icon">📁</div>
+        <div class="drop-text">
+          <strong>Arrastra tu archivo aquí</strong> o haz clic para seleccionar<br>
+          <small>Excel (.xlsx · .xls) · CSV · TSV · JSON · Texto delimitado</small>
+        </div>
+        <input type="file" id="fileInput" style="display:none" accept=".xlsx,.xls,.csv,.json,.txt,.tsv" onchange="handleFile(this.files[0])">
+      </div>
+      <div style="margin-top:16px;">
+        <div style="font-size:0.75rem;color:var(--muted);margin-bottom:8px;font-family:'DM Mono',monospace;letter-spacing:0.06em;">O PEGA DATOS DIRECTAMENTE (CSV, TSV, RESULTADO SQL):</div>
+        <textarea id="pasteArea" rows="4" placeholder="Pega aquí datos copiados de Excel, resultados de SQL, o cualquier texto delimitado..." style="width:100%;"></textarea>
+        <button class="btn sec" onclick="parsePaste()" style="margin-top:8px;">→ Procesar texto pegado</button>
+      </div>
+    </div>
+
+    <div class="intro-grid">
+      <div class="intro-card"><div class="ic-icon">💬</div><div class="ic-title">Chatbot IA</div><div class="ic-text">Pregunta en lenguaje natural. La IA analiza tu dataset y responde con datos, tablas y análisis.</div></div>
+      <div class="intro-card"><div class="ic-icon">📄</div><div class="ic-title">Reporte PDF</div><div class="ic-text">Genera boletines estadísticos completos con narrativa por IA, gráficas y tablas de tus datos.</div></div>
+      <div class="intro-card"><div class="ic-icon">🗂️</div><div class="ic-title">Dashboard</div><div class="ic-text">Panel automático con KPIs, resumen ejecutivo por IA y múltiples gráficas interactivas.</div></div>
+      <div class="intro-card"><div class="ic-icon">📊</div><div class="ic-title">Explorador</div><div class="ic-text">Visualiza tendencias, distribuciones y comparaciones entre columnas con 6 modos.</div></div>
+      <div class="intro-card"><div class="ic-icon">🎨</div><div class="ic-title">Graficador</div><div class="ic-text">Elige el tipo de gráfica y selecciona tú mismo las variables. Control total sobre la visualización.</div></div>
+    </div>
+  </div>
+
+  <!-- Con datos cargados -->
+  <div id="dataPanel" style="display:none;">
+    <div class="card" style="border-left:3px solid var(--green);margin-bottom:20px;">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+        <span style="font-size:1.4rem;">✅</span>
+        <div><div style="font-weight:600;font-size:1rem;" id="dpTitle">—</div><div style="font-size:0.8rem;color:var(--muted);" id="dpSub">—</div></div>
+        <button class="btn sec" onclick="resetData()" style="margin-left:auto;padding:8px 14px;font-size:0.78rem;">↩ Cambiar archivo</button>
+      </div>
+      <div id="dpStats" class="stats-grid"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;">
+      <button class="btn" onclick="showTab('chat',document.getElementById('tabChat'))" style="padding:16px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;"><span style="font-size:1.3rem;">💬</span><span>Chatbot IA</span></button>
+      <button class="btn sec" onclick="showTab('dashboard',document.getElementById('tabDash'))" style="padding:16px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;"><span style="font-size:1.3rem;">🗂️</span><span>Dashboard</span></button>
+      <button class="btn sec" onclick="showTab('reporte',document.getElementById('tabReporte'))" style="padding:16px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;"><span style="font-size:1.3rem;">📄</span><span>Reporte PDF</span></button>
+      <button class="btn sec" onclick="showTab('explorer',document.getElementById('tabExplorer'))" style="padding:16px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;"><span style="font-size:1.3rem;">📊</span><span>Explorador</span></button>
+      <button class="btn sec" onclick="showTab('graficar',document.getElementById('tabGraf'))" style="padding:16px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;"><span style="font-size:1.3rem;">🎨</span><span>Graficador</span></button>
+    </div>
+
+    <!-- Re-cargar -->
+    <div class="card" style="margin-top:20px;">
+      <div class="card-title" style="font-size:0.82rem;">🔄 Reemplazar dataset</div>
+      <div class="drop-zone" style="padding:18px;" onclick="document.getElementById('fileInput2').click()" ondragover="dzOver2(event)" ondragleave="dzLeave2(event)" ondrop="dzDrop2(event)">
+        <div class="drop-text"><strong>Arrastra o haz clic</strong> para cargar otro archivo · Excel · CSV · JSON</div>
+        <input type="file" id="fileInput2" style="display:none" accept=".xlsx,.xls,.csv,.json,.txt,.tsv" onchange="handleFile(this.files[0])">
+      </div>
+    </div>
+
+    <!-- Vista previa + mapping -->
+    <div class="card" id="previewCard" style="margin-top:20px;display:none;">
+      <div class="card-title" style="font-size:0.82rem;">⚙️ Mapeo de columnas</div>
+      <p style="color:var(--muted);font-size:0.82rem;margin-bottom:14px;">La IA detectó la estructura. Puedes ajustar el rol de cada columna.</p>
+      <div id="mappingGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-bottom:16px;"></div>
+      <button class="btn" onclick="runAIAnalysis()">🔍 Análisis exploratorio con IA</button>
+    </div>
+    <div class="card" id="previewTableCard" style="margin-top:16px;display:none;">
+      <div class="card-title" style="font-size:0.82rem;">👁️ Vista previa — primeras filas</div>
+      <div style="overflow-x:auto;"><table class="data-table" id="previewTable"></table></div>
+    </div>
+    <div class="card" id="aiAnalysisCard" style="margin-top:16px;display:none;">
+      <div class="card-title" style="font-size:0.82rem;">🤖 Análisis exploratorio por IA</div>
+      <div id="aiAnalysisText" style="font-size:0.88rem;line-height:1.75;color:var(--text);"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ CHATBOT ═══════════ -->
+<div id="tab-chat" class="section">
+  <div class="card">
+    <div class="card-title">💬 Chatbot IA — <span id="chatDatasetLabel" style="font-family:'DM Mono',monospace;font-size:0.85rem;color:var(--muted);">sin dataset</span></div>
+    <p style="color:var(--muted);font-size:0.84rem;margin-bottom:16px;">Haz cualquier pregunta sobre los datos cargados. La IA conoce la estructura y contenido de tu archivo.</p>
+    <div class="suggestions" id="chatSuggestions"></div>
+    <div class="chat-box" id="chatBox">
+      <div class="msg bot" id="chatWelcome">¡Hola! Carga un archivo primero para empezar a analizar tus datos.</div>
+    </div>
+    <div class="chat-input-row">
+      <input class="chat-input" id="chatInput" type="text" placeholder="Escribe tu pregunta aquí..." onkeydown="if(event.key==='Enter')sendChat()">
+      <button class="btn" onclick="sendChat()">Enviar →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ REPORTE ═══════════ -->
+<div id="tab-reporte" class="section">
+  <div class="card">
+    <div class="card-title">📄 Generador de Reporte PDF</div>
+    <p style="color:var(--muted);font-size:0.84rem;margin-bottom:20px;">Genera un boletín estadístico completo de tu dataset con análisis narrativo por IA, tablas y estadísticas.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;">
+      <div>
+        <div style="font-size:0.75rem;color:var(--muted);margin-bottom:6px;">COLUMNA DE AGRUPACIÓN (opcional)</div>
+        <select id="repGroupCol" style="min-width:200px;"><option value="">— Todo el dataset —</option></select>
+      </div>
+      <div id="repGroupValDiv" style="display:none;">
+        <div style="font-size:0.75rem;color:var(--muted);margin-bottom:6px;">VALOR / CATEGORÍA</div>
+        <select id="repGroupVal" style="min-width:200px;"></select>
+      </div>
+      <button class="btn sec" onclick="toggleRepVarSelector()" style="align-self:flex-end;">⚙ Variables a incluir</button>
+      <button class="btn" onclick="generateReport()" id="btnGenReport" style="align-self:flex-end;">⚡ Generar Reporte</button>
+      <button class="btn sec" id="btnExportPDF" onclick="exportPDF()" style="display:none;align-self:flex-end;">⬇ Exportar PDF</button>
+    </div>
+    <!-- Variable selector for report -->
+    <div id="repVarPanel" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px;">
+      <div style="font-size:0.78rem;color:var(--accent);font-family:'DM Mono',monospace;margin-bottom:10px;">VARIABLES A INCLUIR EN EL REPORTE — desmarca las que no quieras analizar</div>
+      <div id="repVarCheckboxes" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-bottom:12px;"></div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn sec" onclick="selectAllRepVars(true)" style="font-size:0.78rem;padding:6px 12px;">✅ Todas</button>
+        <button class="btn sec" onclick="selectAllRepVars(false)" style="font-size:0.78rem;padding:6px 12px;">☐ Ninguna</button>
+        <button class="btn sec" onclick="selectOnlySensibleRep()" style="font-size:0.78rem;padding:6px 12px;">🧠 Solo variables con sentido</button>
+      </div>
+    </div>
+    <div id="reportOut" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:28px;min-height:300px;font-size:0.88rem;line-height:1.7;">
+      <div id="reportContent"></div>
+      <div id="reportCharts" style="display:none;margin-top:24px;">
+        <div class="dash-grid2">
+          <div class="chart-wrap"><div class="chart-title" id="rc1Title">—</div><canvas id="rc1" height="220"></canvas></div>
+          <div class="chart-wrap"><div class="chart-title" id="rc2Title">—</div><canvas id="rc2" height="220"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ DASHBOARD ═══════════ -->
+<div id="tab-dashboard" class="section">
+  <div class="card">
+    <div class="card-title" id="dashCardTitle">🗂️ Dashboard Automático</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;align-items:flex-end;">
+      <div>
+        <div style="font-size:0.75rem;color:var(--muted);margin-bottom:6px;">COLUMNA DE AGRUPACIÓN</div>
+        <select id="dashGroupCol" style="min-width:200px;" onchange="onDashGroupChange()"><option value="">— Auto —</option></select>
+      </div>
+      <button class="btn sec" onclick="toggleDashVarSelector()" style="align-self:flex-end;">⚙ Seleccionar variables</button>
+      <button class="btn" onclick="buildDashboard()" style="align-self:flex-end;">🗂️ Generar Dashboard</button>
+    </div>
+    <!-- Variable selector panel -->
+    <div id="dashVarPanel" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px;">
+      <div style="font-size:0.78rem;color:var(--accent);font-family:'DM Mono',monospace;margin-bottom:10px;">ELIGE QUÉ VARIABLES ANALIZAR — desmarca las que no tengan sentido (ej: IDs, códigos)</div>
+      <div id="dashVarCheckboxes" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-bottom:12px;"></div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn sec" onclick="selectAllDashVars(true)" style="font-size:0.78rem;padding:6px 12px;">✅ Todas</button>
+        <button class="btn sec" onclick="selectAllDashVars(false)" style="font-size:0.78rem;padding:6px 12px;">☐ Ninguna</button>
+        <button class="btn sec" onclick="selectOnlySensible()" style="font-size:0.78rem;padding:6px 12px;">🧠 Sugeridas por IA local</button>
+      </div>
+    </div>
+    <div id="dashOut" style="display:none;">
+      <div id="dashKPIs" class="stats-grid" style="margin-bottom:20px;"></div>
+      <div class="card" style="margin-bottom:18px;border-left:3px solid var(--accent);">
+        <div class="card-title" style="font-size:0.82rem;margin-bottom:10px;">🤖 Resumen Ejecutivo</div>
+        <div id="dashResumen" style="font-size:0.88rem;line-height:1.75;color:var(--text);"></div>
+      </div>
+      <div class="dash-grid2">
+        <div class="chart-wrap"><div class="chart-title" id="dc1T">—</div><canvas id="dc1" height="240"></canvas></div>
+        <div class="chart-wrap"><div class="chart-title" id="dc2T">—</div><canvas id="dc2" height="240"></canvas></div>
+      </div>
+      <div class="dash-grid3">
+        <div class="chart-wrap"><div class="chart-title" id="dc3T">—</div><canvas id="dc3" height="240"></canvas></div>
+        <div class="chart-wrap"><div class="chart-title" id="dc4T">—</div><canvas id="dc4" height="240"></canvas></div>
+      </div>
+      <div class="card"><div class="card-title" style="font-size:0.82rem;" id="dashTableTitle">—</div><div style="overflow-x:auto;"><table class="data-table" id="dashTable"></table></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ EXPLORADOR ═══════════ -->
+<div id="tab-explorer" class="section">
+  <div class="card">
+    <div class="card-title">📊 Explorador de Datos</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+      <select id="expMode" onchange="onExpModeChange()">
+        <option value="dist_cat">Distribución de categoría (frecuencia)</option>
+        <option value="dist_num">Distribución numérica (histograma)</option>
+        <option value="num_by_cat">Numérico por categoría (barras)</option>
+        <option value="scatter">Dispersión (dos columnas numéricas)</option>
+        <option value="trend">Tendencia (serie de tiempo)</option>
+        <option value="top_n">Top N valores</option>
+      </select>
+    </div>
+    <div id="expControls" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:flex-end;"></div>
+    <div id="expStats" class="stats-grid" style="display:none;"></div>
+    <div class="chart-wrap">
+      <div class="chart-title" id="expTitle">Selecciona un modo y configura las columnas</div>
+      <canvas id="expChart" height="320"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ GRAFICADOR ═══════════ -->
+<div id="tab-graficar" class="section">
+  <div class="card">
+    <div class="card-title">🎨 Graficador Manual</div>
+    <div style="margin-bottom:18px;">
+      <div style="font-size:0.75rem;color:var(--muted);font-family:'DM Mono',monospace;letter-spacing:0.06em;margin-bottom:10px;">PASO 1 — TIPO DE GRÁFICA</div>
+      <div id="tipoGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;"></div>
+    </div>
+    <div class="sep"></div>
+    <div style="margin-bottom:18px;">
+      <div style="font-size:0.75rem;color:var(--muted);font-family:'DM Mono',monospace;letter-spacing:0.06em;margin-bottom:12px;">PASO 2 — VARIABLES</div>
+      <div id="grafVars" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;"></div>
+    </div>
+    <div id="grafOpts" style="display:none;margin-bottom:18px;">
+      <div style="font-size:0.75rem;color:var(--muted);font-family:'DM Mono',monospace;letter-spacing:0.06em;margin-bottom:10px;">PASO 3 — OPCIONES</div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+        <label style="font-size:0.84rem;color:var(--muted);display:flex;align-items:center;gap:6px;"><input type="checkbox" id="grafAgg" onchange="grafRender()" style="accent-color:var(--accent);">Agregar (sumar iguales)</label>
+        <label style="font-size:0.84rem;color:var(--muted);display:flex;align-items:center;gap:6px;">Máx. categorías: <select id="grafMax" onchange="grafRender()" style="padding:4px 8px;font-size:0.8rem;"><option value="15">15</option><option value="20">20</option><option value="30">30</option><option value="0">Todas</option></select></label>
+        <label style="font-size:0.84rem;color:var(--muted);display:flex;align-items:center;gap:6px;">Ordenar: <select id="grafOrden" onchange="grafRender()" style="padding:4px 8px;font-size:0.8rem;"><option value="none">Sin ordenar</option><option value="asc">Asc.</option><option value="desc">Desc.</option></select></label>
+        <button class="btn sec" onclick="grafRender()" style="padding:8px 16px;font-size:0.8rem;">↻ Actualizar</button>
+      </div>
+    </div>
+    <div id="grafOut" style="display:none;">
+      <div class="chart-wrap" style="min-height:360px;">
+        <div class="chart-title" id="grafTitle">—</div>
+        <canvas id="grafChart" height="360"></canvas>
+      </div>
+      <div id="grafSummary" style="margin-top:10px;font-size:0.82rem;color:var(--muted);line-height:1.7;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════════════════════
+let DS = { headers: [], rows: [], colTypes: [], filename: '' };
+// colTypes: 'num' | 'cat' | 'date'
+let chatHistory = [];
+let charts = {}; // named chart instances
+
+const PALETTE = ['#e8c547','#5e9cf5','#f56e6e','#4ecb82','#f0a830','#a855f7','#06b6d4','#f97316','#84cc16','#ec4899','#14b8a6','#f43f5e'];
+
+// ════════════════════════════════════════════════════════════════
+// TABS
+// ════════════════════════════════════════════════════════════════
+function showTab(name, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (name === 'explorer') onExpModeChange();
+  if (name === 'graficar') grafInit();
+  if (name === 'reporte') repPopulate();
+  if (name === 'dashboard') onDashGroupChange();
+}
+
+// ════════════════════════════════════════════════════════════════
+// FILE HANDLING
+// ════════════════════════════════════════════════════════════════
+function dzOver(e) { e.preventDefault(); document.getElementById('dz').classList.add('over'); }
+function dzLeave() { document.getElementById('dz').classList.remove('over'); }
+function dzDrop(e) { e.preventDefault(); dzLeave(); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); }
+function dzOver2(e) { e.preventDefault(); }
+function dzLeave2() {}
+function dzDrop2(e) { e.preventDefault(); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); }
+
+function handleFile(file) {
+  if (!file) return;
+  const ext = file.name.split('.').pop().toLowerCase();
+  const reader = new FileReader();
+  if (['xlsx','xls'].includes(ext)) {
+    reader.onload = e => parseExcel(e.target.result, file.name);
+    reader.readAsArrayBuffer(file);
+  } else if (ext === 'json') {
+    reader.onload = e => parseJSON(e.target.result, file.name);
+    reader.readAsText(file, 'UTF-8');
+  } else {
+    reader.onload = e => parseCSV(e.target.result, file.name, null);
+    reader.readAsText(file, 'UTF-8');
+  }
+}
+
+function parseExcel(buf, fname) {
+  const wb = XLSX.read(buf, { type: 'array' });
+  let sheetName = wb.SheetNames[0];
+  if (wb.SheetNames.length > 1) {
+    const choice = wb.SheetNames.length <= 8
+      ? prompt(`El archivo tiene ${wb.SheetNames.length} hojas:\n${wb.SheetNames.map((s,i)=>`${i+1}. ${s}`).join('\n')}\n\nNúmero de hoja (vacío = 1):`)
+      : '1';
+    const idx = choice ? Math.max(0, parseInt(choice)-1) : 0;
+    sheetName = wb.SheetNames[idx] || wb.SheetNames[0];
+  }
+  const ws = wb.Sheets[sheetName];
+  const raw = XLSX.utils.sheet_to_json(ws, { header:1, defval:'' });
+  if (raw.length < 2) { alert('La hoja no tiene datos suficientes.'); return; }
+  let hi = 0;
+  for (let i = 0; i < Math.min(5, raw.length); i++) { if (raw[i].some(c=>c!=='')) { hi=i; break; } }
+  const headers = raw[hi].map((h,i) => h!=='' ? String(h).trim() : `Col_${i+1}`);
+  const rows = raw.slice(hi+1).filter(r => r.some(c=>c!==''));
+  loadData(headers, rows, `${fname} (hoja: "${sheetName}")`);
+}
+
+function parseCSV(text, fname, forceSep) {
+  const sample = text.slice(0, 2000);
+  let sep = forceSep;
+  if (!sep) {
+    const counts = { ',': (sample.match(/,/g)||[]).length, ';': (sample.match(/;/g)||[]).length, '\t': (sample.match(/\t/g)||[]).length, '|': (sample.match(/\|/g)||[]).length };
+    sep = Object.entries(counts).sort((a,b)=>b[1]-a[1])[0][0];
+  }
+  const lines = text.split(/\r?\n/).filter(l=>l.trim());
+  if (lines.length < 2) { alert('El archivo no tiene filas suficientes.'); return; }
+  const parseRow = line => {
+    const res=[]; let cur='', inQ=false;
+    for (const ch of line) {
+      if (ch==='"' && !inQ) { inQ=true; continue; }
+      if (ch==='"' && inQ) { inQ=false; continue; }
+      if (ch===sep && !inQ) { res.push(cur.trim()); cur=''; continue; }
+      cur+=ch;
+    }
+    res.push(cur.trim()); return res;
+  };
+  const headers = parseRow(lines[0]).map((h,i)=>h||`Col_${i+1}`);
+  const rows = lines.slice(1).map(parseRow);
+  loadData(headers, rows, fname || 'datos_pegados');
+}
+
+function parseJSON(text, fname) {
+  try {
+    let data = JSON.parse(text);
+    if (!Array.isArray(data)) {
+      const k = Object.keys(data).find(k=>Array.isArray(data[k]));
+      data = k ? data[k] : [data];
+    }
+    if (!data.length) { alert('JSON vacío.'); return; }
+    const headers = Object.keys(data[0]);
+    const rows = data.map(obj => headers.map(h=>obj[h]??''));
+    loadData(headers, rows, fname);
+  } catch(e) { alert('Error JSON: '+e.message); }
+}
+
+function parsePaste() {
+  const text = document.getElementById('pasteArea').value.trim();
+  if (!text) { alert('Pega datos primero.'); return; }
+  parseCSV(text, 'datos_pegados.csv', null);
+}
+
+// ════════════════════════════════════════════════════════════════
+// LOAD DATA — central function
+// ════════════════════════════════════════════════════════════════
+function loadData(headers, rows, fname) {
+  // Filter empty columns
+  const activeCI = headers.map((_,ci) => rows.slice(0,100).some(r => {
+    const v = r[ci]; return v!==''&&v!==null&&v!==undefined&&String(v).trim()!=='';
+  }) ? ci : -1).filter(ci=>ci!==-1);
+
+  const fHeaders = activeCI.map(ci=>headers[ci]);
+  const fRows = rows.map(r => activeCI.map(ci=>r[ci]));
+
+  // Detect types
+  const colTypes = fHeaders.map((_,ci)=>{
+    const vals = fRows.slice(0,80).map(r=>r[ci]).filter(v=>v!==''&&v!=null);
+    if (!vals.length) return 'cat';
+    const nums = vals.filter(v=>!isNaN(parseFloat(v))&&isFinite(v)).length;
+    const dates = vals.filter(v=>!isNaN(Date.parse(v))&&/\d{4}|\d{2}\/\d{2}/.test(String(v))).length;
+    if (nums/vals.length > 0.7) return 'num';
+    if (dates/vals.length > 0.6) return 'date';
+    return 'cat';
+  });
+
+  DS = { headers: fHeaders, rows: fRows, colTypes, filename: fname };
+  chatHistory = [];
+
+  activateTabs();
+  renderDataPanel(fname, fHeaders, fRows, colTypes);
+  buildMapping(fHeaders, fRows, colTypes);
+  buildPreviewTable(fHeaders, fRows);
+  updateChatContext();
+}
+
+function activateTabs() {
+  ['tabChat','tabReporte','tabDash','tabExplorer','tabGraf'].forEach(id=>{
+    const el=document.getElementById(id);
+    el.classList.remove('locked');
+  });
+  document.getElementById('noDataPanel').style.display='none';
+  document.getElementById('dataPanel').style.display='block';
+  document.getElementById('navBadge').style.display='flex';
+  document.getElementById('navBadgeText').textContent=`${DS.filename} · ${DS.rows.length.toLocaleString()} filas · ${DS.headers.length} cols`;
+  // Pre-build variable selectors (hidden, ready for when user opens them)
+  buildVarCheckboxes('dashVarCheckboxes','dashV');
+  buildVarCheckboxes('repVarCheckboxes','repV');
+}
+
+function resetData() {
+  DS = { headers:[], rows:[], colTypes:[], filename:'' };
+  ['tabChat','tabReporte','tabDash','tabExplorer','tabGraf'].forEach(id=>document.getElementById(id).classList.add('locked'));
+  document.getElementById('noDataPanel').style.display='block';
+  document.getElementById('dataPanel').style.display='none';
+  document.getElementById('navBadge').style.display='none';
+  document.getElementById('pasteArea').value='';
+}
+
+function renderDataPanel(fname, headers, rows, colTypes) {
+  document.getElementById('dpTitle').textContent = fname;
+  const skipped = 0; // already filtered
+  document.getElementById('dpSub').textContent = `${rows.length.toLocaleString()} filas · ${headers.length} columnas con datos`;
+  const numCols = headers.filter((_,i)=>colTypes[i]==='num').length;
+  const catCols = headers.filter((_,i)=>colTypes[i]==='cat').length;
+  document.getElementById('dpStats').innerHTML = [
+    {v:rows.length.toLocaleString(),l:'Filas'},
+    {v:headers.length,l:'Columnas'},
+    {v:numCols,l:'Numéricas'},
+    {v:catCols,l:'Texto/Cat.'},
+  ].map(k=>`<div class="stat-card"><div class="stat-val">${k.v}</div><div class="stat-lbl">${k.l}</div></div>`).join('');
+}
+
+function buildMapping(headers, rows, colTypes) {
+  const roles = ['— sin rol —','ID / Código','Nombre / Etiqueta','Fecha / Año','Indicador numérico','Categoría / Grupo','Porcentaje','Descripción'];
+  const autoRole = (h, t) => {
+    const hl=h.toLowerCase();
+    if (/^(id|cod|codigo|clave|key)/.test(hl)) return 'ID / Código';
+    if (/nombre|municipio|ciudad|dept|region|localidad|etiqueta/.test(hl)) return 'Nombre / Etiqueta';
+    if (/año|year|fecha|date|periodo/.test(hl)) return 'Fecha / Año';
+    if (/pct|%|tasa|porcentaje/.test(hl)) return 'Porcentaje';
+    if (t==='num') return 'Indicador numérico';
+    if (t==='cat') return 'Categoría / Grupo';
+    return '— sin rol —';
+  };
+  document.getElementById('mappingGrid').innerHTML = headers.map((h,i)=>`
+    <div class="col-badge">
+      <div class="col-name" title="${h}">${h.length>28?h.slice(0,26)+'…':h}</div>
+      <div class="col-type">Tipo: <strong>${colTypes[i]}</strong></div>
+      <select id="role_${i}">${roles.map(r=>`<option value="${r}"${r===autoRole(h,colTypes[i])?' selected':''}>${r}</option>`).join('')}</select>
+    </div>`).join('');
+  document.getElementById('previewCard').style.display='block';
+}
+
+function buildPreviewTable(headers, rows) {
+  const preview = rows.slice(0,8);
+  document.getElementById('previewTable').innerHTML=`
+    <tr>${headers.map(h=>`<th title="${h}">${h.length>20?h.slice(0,18)+'…':h}</th>`).join('')}</tr>
+    ${preview.map(r=>`<tr>${headers.map((_,i)=>`<td>${String(r[i]??'').slice(0,60)}</td>`).join('')}</tr>`).join('')}
+    ${rows.length>8?`<tr><td colspan="${headers.length}" style="color:var(--muted);text-align:center;font-style:italic;">… ${(rows.length-8).toLocaleString()} filas más</td></tr>`:''}`;
+  document.getElementById('previewTableCard').style.display='block';
+}
+
+// ════════════════════════════════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════════════════════════════════
+function numCols() { return DS.headers.filter((_,i)=>DS.colTypes[i]==='num'); }
+function catCols() { return DS.headers.filter((_,i)=>DS.colTypes[i]==='cat'||DS.colTypes[i]==='date'); }
+function colIdx(h) { return DS.headers.indexOf(h); }
+function colVals(h) { return DS.rows.map(r=>r[colIdx(h)]); }
+function colNums(h) { return DS.rows.map(r=>parseFloat(r[colIdx(h)])); }
+
+function buildCtx(extra) {
+  const nc = numCols().slice(0,5);
+  const cc = catCols().slice(0,4);
+  let ctx = `Dataset: "${DS.filename}" · ${DS.rows.length} filas · ${DS.headers.length} columnas.\n`;
+  ctx += `Columnas: ${DS.headers.join(', ')}\n`;
+  ctx += `Tipos: ${DS.headers.map((h,i)=>`${h}(${DS.colTypes[i]})`).join(', ')}\n`;
+  // Stats for numeric cols
+  nc.forEach(h=>{
+    const ci=colIdx(h);
+    const vals=DS.rows.map(r=>parseFloat(r[ci])).filter(v=>!isNaN(v));
+    if (vals.length) {
+      const sum=vals.reduce((s,v)=>s+v,0);
+      ctx+=`${h}: min=${Math.min(...vals).toFixed(2)}, max=${Math.max(...vals).toFixed(2)}, prom=${(sum/vals.length).toFixed(2)}, n=${vals.length}\n`;
+    }
+  });
+  // Freq for cat cols
+  cc.forEach(h=>{
+    const ci=colIdx(h);
+    const freq={};
+    DS.rows.forEach(r=>{const k=String(r[ci]??'');freq[k]=(freq[k]||0)+1;});
+    const top=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,8);
+    ctx+=`${h} (categorías top): ${top.map(([k,v])=>`${k}=${v}`).join(', ')}\n`;
+  });
+  // Sample rows
+  ctx+=`Muestra (3 filas):\n${DS.rows.slice(0,3).map(r=>DS.headers.map((h,i)=>`${h}=${r[i]}`).join(', ')).join('\n')}`;
+  if (extra) ctx+='\n'+extra;
+  return ctx;
+}
+
+function chartOpts(ylabel) {
+  return {
+    responsive:true,
+    plugins:{
+      legend:{labels:{color:'#7a8099',font:{family:'DM Mono'}}},
+      tooltip:{backgroundColor:'#1e222d',borderColor:'#2a2f3e',borderWidth:1,titleColor:'#e8c547',bodyColor:'#e8eaf0'}
+    },
+    scales:{
+      x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#7a8099',font:{family:'DM Mono',size:10}}},
+      y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#7a8099',font:{family:'DM Mono',size:10}},title:{display:!!ylabel,text:ylabel||'',color:'#7a8099',font:{family:'DM Sans',size:11}}}
+    }
+  };
+}
+
+function destroyChart(key) {
+  if (charts[key]) { try{charts[key].destroy();}catch(e){} charts[key]=null; }
+}
+
+// ════════════════════════════════════════════════════════════════
+// MULTI-PROVIDER API MANAGEMENT
+// ════════════════════════════════════════════════════════════════
+let API_KEY = '';
+let API_PROVIDER = 'anthropic';
+let API_MODEL = '';
+let API_TEMP = 0.3;
+
+const PROVIDERS = {
+  anthropic: {
+    name: 'Anthropic (Claude)',
+    url: 'https://api.anthropic.com/v1/messages',
+    defaultModel: 'claude-sonnet-4-20250514',
+    models: ['claude-opus-4-5','claude-sonnet-4-20250514','claude-haiku-4-5-20251001'],
+    keyHint: 'sk-ant-api03-...',
+    help: 'Obtén tu clave en <a href="https://console.anthropic.com" target="_blank" style="color:var(--accent2)">console.anthropic.com</a>',
+    format: 'anthropic'
+  },
+  openai: {
+    name: 'OpenAI (GPT)',
+    url: 'https://api.openai.com/v1/chat/completions',
+    defaultModel: 'gpt-4o-mini',
+    models: ['gpt-4o','gpt-4o-mini','gpt-4-turbo','gpt-3.5-turbo'],
+    keyHint: 'sk-...',
+    help: 'Obtén tu clave en <a href="https://platform.openai.com/api-keys" target="_blank" style="color:var(--accent2)">platform.openai.com</a>',
+    format: 'openai'
+  },
+  groq: {
+    name: 'Groq (ultra-rápido)',
+    url: 'https://api.groq.com/openai/v1/chat/completions',
+    defaultModel: 'llama-3.3-70b-versatile',
+    models: ['llama-3.3-70b-versatile','llama-3.1-8b-instant','mixtral-8x7b-32768','gemma2-9b-it'],
+    keyHint: 'gsk_...',
+    help: 'Gratis con límite en <a href="https://console.groq.com" target="_blank" style="color:var(--accent2)">console.groq.com</a>',
+    format: 'openai'
+  },
+  mistral: {
+    name: 'Mistral AI',
+    url: 'https://api.mistral.ai/v1/chat/completions',
+    defaultModel: 'mistral-large-latest',
+    models: ['mistral-large-latest','mistral-medium-latest','mistral-small-latest','open-mistral-7b'],
+    keyHint: '...',
+    help: 'Obtén tu clave en <a href="https://console.mistral.ai" target="_blank" style="color:var(--accent2)">console.mistral.ai</a>',
+    format: 'openai'
+  },
+  openrouter: {
+    name: 'OpenRouter (multi-modelo)',
+    url: 'https://openrouter.ai/api/v1/chat/completions',
+    defaultModel: 'anthropic/claude-haiku-4-5',
+    models: ['anthropic/claude-haiku-4-5','openai/gpt-4o-mini','google/gemini-flash-1.5','meta-llama/llama-3.1-8b-instruct:free'],
+    keyHint: 'sk-or-...',
+    help: 'Accede a 200+ modelos en <a href="https://openrouter.ai/keys" target="_blank" style="color:var(--accent2)">openrouter.ai</a>',
+    format: 'openai'
+  },
+  custom: {
+    name: 'URL personalizada',
+    url: '',
+    defaultModel: '',
+    models: [],
+    keyHint: 'Tu API key...',
+    help: 'Ingresa la URL completa del endpoint en el campo de abajo (compatible con OpenAI).',
+    format: 'openai'
+  }
+};
+
+function onProviderChange() {
+  API_PROVIDER = document.getElementById('apiProvider').value;
+  const p = PROVIDERS[API_PROVIDER];
+  document.getElementById('apiKeyInput').placeholder = p.keyHint;
+  document.getElementById('modelInput').value = p.defaultModel;
+  document.getElementById('modelSuggestion').innerHTML = `Sugeridos: ${p.models.map(m=>`<span onclick="document.getElementById('modelInput').value='${m}';onApiKeyChange()" style="cursor:pointer;color:var(--accent2);margin-right:6px;">${m}</span>`).join('')}`;
+  document.getElementById('providerHelp').innerHTML = p.help;
+  document.getElementById('apiUrlCustom').style.display = API_PROVIDER === 'custom' ? 'block' : 'none';
+  onApiKeyChange();
+}
+
+function onApiKeyChange() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  const model = document.getElementById('modelInput')?.value?.trim() || '';
+  API_KEY = key;
+  API_MODEL = model || PROVIDERS[API_PROVIDER]?.defaultModel || '';
+  API_TEMP = parseFloat(document.getElementById('tempSlider')?.value || 0.3);
+  const st = document.getElementById('apiStatus');
+  if (key.length > 6) {
+    st.textContent = `✅ ${PROVIDERS[API_PROVIDER]?.name || API_PROVIDER} · ${API_MODEL}`;
+    st.className = 'status ok';
+  } else if (key.length > 0) {
+    st.textContent = '⚠ Clave muy corta';
+    st.className = 'status no';
+    API_KEY = '';
+  } else {
+    st.textContent = '⚡ Sin IA — modo local';
+    st.className = 'status loc';
+  }
+  // Update welcome message if data loaded
+  if (DS.headers.length) updateChatContext();
+}
+
+function toggleConfigPanel() {
+  const p = document.getElementById('configPanel');
+  p.style.display = p.style.display === 'none' ? 'block' : 'none';
+  if (p.style.display === 'block') {
+    onProviderChange();
+  }
+}
+
+async function callAI(prompt, maxTokens=1200) {
+  if (!API_KEY) throw new Error('No API key');
+  const p = PROVIDERS[API_PROVIDER];
+  const model = API_MODEL || p.defaultModel;
+  const temp = API_TEMP;
+
+  // Determine URL
+  let url = p.url;
+  if (API_PROVIDER === 'custom') {
+    url = document.getElementById('apiUrlCustom')?.value?.trim() || '';
+    if (!url) throw new Error('URL personalizada no configurada');
+  }
+
+  let body, headers;
+
+  if (p.format === 'anthropic') {
+    headers = {
+      'Content-Type':'application/json',
+      'x-api-key': API_KEY,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    };
+    body = JSON.stringify({ model, max_tokens: maxTokens, temperature: temp, messages:[{role:'user',content:prompt}] });
+  } else {
+    // OpenAI-compatible format
+    headers = {
+      'Content-Type':'application/json',
+      'Authorization': `Bearer ${API_KEY}`
+    };
+    body = JSON.stringify({ model, max_tokens: maxTokens, temperature: temp, messages:[{role:'user',content:prompt}] });
+  }
+
+  const res = await fetch(url, { method:'POST', headers, body });
+  if (!res.ok) {
+    let errMsg = `HTTP ${res.status}`;
+    try { const e=await res.json(); errMsg = e.error?.message || e.message || errMsg; } catch{}
+    throw new Error(errMsg);
+  }
+  const data = await res.json();
+
+  // Parse response for both formats
+  if (p.format === 'anthropic') {
+    return data.content?.[0]?.text || '';
+  } else {
+    return data.choices?.[0]?.message?.content || '';
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// EDIT MODE
+// ════════════════════════════════════════════════════════════════
+let editMode = false;
+const NAV_TABS_REF = [];
+
+function toggleEditMode() {
+  editMode = !editMode;
+  const panel = document.getElementById('editPanel');
+  const btn = document.getElementById('btnEdit');
+  panel.style.display = editMode ? 'block' : 'none';
+  btn.textContent = editMode ? '✕ Cerrar edición' : '✏️ Editar app';
+  btn.style.borderColor = editMode ? 'var(--accent)' : '';
+  btn.style.color = editMode ? 'var(--accent)' : '';
+}
+
+function applyEdits() {
+  const name = document.getElementById('editAppName').value;
+  const sub = document.getElementById('editAppSub').value;
+  const accent = document.getElementById('editAccent').value;
+  const bg = document.getElementById('editBg').value;
+  const pageTitle = document.getElementById('editPageTitle').value;
+  const introTitle = document.getElementById('editIntroTitle').value;
+
+  document.querySelector('.nav-logo').childNodes[0].textContent = name;
+  document.querySelector('.nav-logo span').textContent = sub;
+  document.documentElement.style.setProperty('--accent', accent);
+  document.documentElement.style.setProperty('--bg', bg);
+  document.title = pageTitle;
+  document.getElementById('editAccentHex').value = accent;
+  document.getElementById('editBgHex').value = bg;
+
+  const introEl = document.querySelector('#noDataPanel h1');
+  if (introEl) introEl.textContent = introTitle;
+}
+
+function syncColorHex() {
+  const hex = document.getElementById('editAccentHex').value;
+  if (/^#[0-9a-fA-F]{6}$/.test(hex)) {
+    document.getElementById('editAccent').value = hex;
+    document.documentElement.style.setProperty('--accent', hex);
+  }
+}
+function syncBgHex() {
+  const hex = document.getElementById('editBgHex').value;
+  if (/^#[0-9a-fA-F]{6}$/.test(hex)) {
+    document.getElementById('editBg').value = hex;
+    document.documentElement.style.setProperty('--bg', hex);
+  }
+}
+
+function applyTabNames() {
+  const tabs = document.querySelectorAll('.nav-tab');
+  const ids = ['editTab0','editTab1','editTab2','editTab3','editTab4','editTab5'];
+  ids.forEach((id,i) => { if (tabs[i]) tabs[i].textContent = document.getElementById(id).value; });
+}
+
+function exportConfig() {
+  const cfg = {
+    appName: document.getElementById('editAppName').value,
+    appSub: document.getElementById('editAppSub').value,
+    accent: document.getElementById('editAccent').value,
+    bg: document.getElementById('editBg').value,
+    pageTitle: document.getElementById('editPageTitle').value,
+    introTitle: document.getElementById('editIntroTitle').value,
+    tabs: ['editTab0','editTab1','editTab2','editTab3','editTab4','editTab5'].map(id=>document.getElementById(id).value)
+  };
+  const blob = new Blob([JSON.stringify(cfg, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'asistente_config.json'; a.click();
+}
+
+function importConfig(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const cfg = JSON.parse(ev.target.result);
+      if (cfg.appName) document.getElementById('editAppName').value = cfg.appName;
+      if (cfg.appSub) document.getElementById('editAppSub').value = cfg.appSub;
+      if (cfg.accent) { document.getElementById('editAccent').value = cfg.accent; document.getElementById('editAccentHex').value = cfg.accent; }
+      if (cfg.bg) { document.getElementById('editBg').value = cfg.bg; document.getElementById('editBgHex').value = cfg.bg; }
+      if (cfg.pageTitle) document.getElementById('editPageTitle').value = cfg.pageTitle;
+      if (cfg.introTitle) document.getElementById('editIntroTitle').value = cfg.introTitle;
+      if (cfg.tabs) cfg.tabs.forEach((t,i)=>{ const el=document.getElementById('editTab'+i); if(el) el.value=t; });
+      applyEdits(); applyTabNames();
+    } catch(err) { alert('Error al leer el archivo de configuración.'); }
+  };
+  reader.readAsText(file);
+}
+
+function resetConfig() {
+  const defaults = {
+    appName:'Asistente Estadístico', appSub:'Gobernación de Antioquia',
+    accent:'#e8c547', bg:'#0d0f14', pageTitle:'Asistente Estadístico',
+    introTitle:'Automatización e Inteligencia Artificial',
+    tabs:['📂 Cargar datos','💬 Chatbot IA','📄 Reporte PDF','🗂️ Dashboard','📊 Explorador','🎨 Graficar']
+  };
+  document.getElementById('editAppName').value = defaults.appName;
+  document.getElementById('editAppSub').value = defaults.appSub;
+  document.getElementById('editAccent').value = defaults.accent;
+  document.getElementById('editAccentHex').value = defaults.accent;
+  document.getElementById('editBg').value = defaults.bg;
+  document.getElementById('editBgHex').value = defaults.bg;
+  document.getElementById('editPageTitle').value = defaults.pageTitle;
+  document.getElementById('editIntroTitle').value = defaults.introTitle;
+  defaults.tabs.forEach((t,i)=>{ const el=document.getElementById('editTab'+i); if(el) el.value=t; });
+  applyEdits(); applyTabNames();
+}
+
+// ════════════════════════════════════════════════════════════════
+// VARIABLE SELECTOR LOGIC
+// ════════════════════════════════════════════════════════════════
+
+// Words that suggest a column is an ID/code and not analytically meaningful
+const ID_PATTERNS = /^(id|cod|codigo|key|clave|pk|fk|uuid|ref|num_|no_|nro)/i;
+
+function isSensibleVar(colName, colType) {
+  const n = colName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  // Exclude likely ID/code columns
+  if (ID_PATTERNS.test(n)) return false;
+  // Exclude if numeric column with very low variance (e.g. all same value like "Código departamento = 5")
+  if (colType === 'num') {
+    const ci = colIdx(colName);
+    const vals = DS.rows.map(r=>parseFloat(r[ci])).filter(v=>!isNaN(v));
+    if (vals.length < 2) return true;
+    const uniq = new Set(vals).size;
+    if (uniq === 1) return false; // all same value
+    const range = Math.max(...vals) - Math.min(...vals);
+    const avg = vals.reduce((s,v)=>s+v,0)/vals.length;
+    // If coefficient of variation is near 0, likely a code
+    if (avg !== 0 && range/avg < 0.01) return false;
+  }
+  return true;
+}
+
+function buildVarCheckboxes(containerId, prefix) {
+  if (!DS.headers.length) return;
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.innerHTML = DS.headers.map((h,i) => {
+    const sensible = isSensibleVar(h, DS.colTypes[i]);
+    const checked = sensible ? 'checked' : '';
+    const typeColor = DS.colTypes[i]==='num' ? 'var(--accent2)' : DS.colTypes[i]==='date' ? 'var(--green)' : 'var(--muted)';
+    return `<label style="display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--surface);border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:0.82rem;">
+      <input type="checkbox" id="${prefix}_${i}" ${checked} style="accent-color:var(--accent);">
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${h}">${h.length>22?h.slice(0,20)+'…':h}</span>
+      <span style="font-size:0.68rem;font-family:'DM Mono',monospace;color:${typeColor};white-space:nowrap;">${DS.colTypes[i]}</span>
+    </label>`;
+  }).join('');
+}
+
+function getSelectedVars(prefix) {
+  return DS.headers.filter((_,i) => {
+    const el = document.getElementById(`${prefix}_${i}`);
+    return el ? el.checked : true;
+  });
+}
+
+function selectAllDashVars(val) {
+  DS.headers.forEach((_,i) => { const el=document.getElementById(`dashV_${i}`); if(el) el.checked=val; });
+}
+function selectAllRepVars(val) {
+  DS.headers.forEach((_,i) => { const el=document.getElementById(`repV_${i}`); if(el) el.checked=val; });
+}
+function selectOnlySensible() {
+  DS.headers.forEach((h,i) => { const el=document.getElementById(`dashV_${i}`); if(el) el.checked=isSensibleVar(h,DS.colTypes[i]); });
+}
+function selectOnlySensibleRep() {
+  DS.headers.forEach((h,i) => { const el=document.getElementById(`repV_${i}`); if(el) el.checked=isSensibleVar(h,DS.colTypes[i]); });
+}
+
+function toggleDashVarSelector() {
+  const p = document.getElementById('dashVarPanel');
+  const showing = p.style.display !== 'none';
+  p.style.display = showing ? 'none' : 'block';
+  if (!showing) buildVarCheckboxes('dashVarCheckboxes', 'dashV');
+}
+function toggleRepVarSelector() {
+  const p = document.getElementById('repVarPanel');
+  const showing = p.style.display !== 'none';
+  p.style.display = showing ? 'none' : 'block';
+  if (!showing) buildVarCheckboxes('repVarCheckboxes', 'repV');
+}
+
+// Filtered column helpers that respect variable selection
+function numColsFiltered(prefix) {
+  const selected = getSelectedVars(prefix);
+  return DS.headers.filter((h,i) => DS.colTypes[i]==='num' && selected.includes(h));
+}
+function catColsFiltered(prefix) {
+  const selected = getSelectedVars(prefix);
+  return DS.headers.filter((h,i) => (DS.colTypes[i]==='cat'||DS.colTypes[i]==='date') && selected.includes(h));
+}
+
+// ════════════════════════════════════════════════════════════════
+// AI EXPLORATORY ANALYSIS
+// ════════════════════════════════════════════════════════════════
+async function runAIAnalysis() {
+  const card = document.getElementById('aiAnalysisCard');
+  const textEl = document.getElementById('aiAnalysisText');
+  card.style.display='block';
+  textEl.innerHTML='<span class="loading"><span class="dot"></span><span class="dot"></span><span class="dot"></span> Analizando con IA...</span>';
+  card.scrollIntoView({behavior:'smooth',block:'start'});
+
+  const roles = DS.headers.map((_,i)=>{const el=document.getElementById(`role_${i}`);return el?el.value:'—';});
+  const prompt=`Realiza un análisis exploratorio detallado de este dataset en HTML. Usa <h3><p><ul><li><strong><table>. Tono técnico, español.
+
+${buildCtx(`\nRoles asignados: ${DS.headers.map((h,i)=>`${h} → ${roles[i]}`).join(', ')}`)}
+
+Estructura del análisis:
+<h3>1. ¿Qué contiene este dataset?</h3>
+<h3>2. Estructura y calidad de los datos</h3>
+<h3>3. Estadísticas descriptivas clave</h3>
+<h3>4. Patrones y relaciones identificadas</h3>
+<h3>5. Posibles análisis recomendados</h3>
+<h3>6. Alertas de calidad</h3>`;
+
+  try {
+    if (!API_KEY) throw new Error('No API key');
+    textEl.innerHTML = await callAI(prompt, 1500);
+  } catch(e) {
+    textEl.innerHTML=`<p style="color:var(--muted)">💡 Agrega tu API key de Anthropic en la barra superior para obtener el análisis exploratorio con IA.</p>
+    <p>El dataset tiene <strong>${DS.rows.length.toLocaleString()}</strong> filas, <strong>${DS.headers.length}</strong> columnas: <em>${DS.headers.join(', ')}</em>.</p>`;
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// CHATBOT
+// ════════════════════════════════════════════════════════════════
+function updateChatContext() {
+  document.getElementById('chatDatasetLabel').textContent = DS.filename || 'sin dataset';
+  const nc = numCols();
+  const cc = catCols();
+  const suggs = [];
+
+  // Suggestions using real column names from the dataset
+  if (nc.length) suggs.push(`¿Cuál es el promedio de ${nc[0]}?`);
+  if (nc.length) suggs.push(`¿Cuál es el total (suma) de ${nc[0]}?`);
+  if (nc.length && cc.length) suggs.push(`Top 10 de ${nc[0]} por ${cc[0]}`);
+  if (nc.length && cc.length) suggs.push(`¿Cuáles son las categorías más frecuentes en ${cc[0]}?`);
+  if (nc.length > 1) suggs.push(`¿Qué relación hay entre ${nc[0]} y ${nc[1]}?`);
+  if (nc.length) suggs.push(`¿Cuál es el máximo de ${nc[0]} y quién lo tiene?`);
+  suggs.push('Dame un resumen estadístico completo del dataset.');
+  if (cc.length > 1) suggs.push(`¿Cuáles son los valores únicos de ${cc[0]}?`);
+
+  document.getElementById('chatSuggestions').innerHTML = suggs.slice(0,6).map(s=>
+    `<div class="suggestion" onclick="askSugg(this)">${s}</div>`).join('');
+
+  // Update welcome message
+  const w = document.getElementById('chatWelcome');
+  const modeNote = API_KEY
+    ? '✅ IA activa — puedo responder cualquier pregunta con análisis completo.'
+    : '⚡ Modo local activo — respondo preguntas estadísticas sin IA. Agrega tu API key para análisis narrativo completo.';
+  if (w) w.innerHTML = `¡Hola! Tu dataset <strong>${DS.filename}</strong> está cargado con <strong>${DS.rows.length.toLocaleString()} filas</strong> y <strong>${DS.headers.length} columnas</strong>: <em>${DS.headers.join(', ')}</em>.<br><small style="color:var(--muted)">${modeNote}</small>`;
+}
+
+function askSugg(el) {
+  document.getElementById('chatInput').value = el.textContent;
+  sendChat();
+}
+
+function addMsg(text, type) {
+  const div = document.createElement('div');
+  div.className='msg '+type;
+  div.innerHTML=text;
+  document.getElementById('chatBox').appendChild(div);
+  document.getElementById('chatBox').scrollTop=9999;
+}
+
+async function sendChat() {
+  const inp = document.getElementById('chatInput');
+  const q = inp.value.trim();
+  if (!q) return;
+  if (!DS.headers.length) { addMsg('Carga un dataset primero.','bot'); return; }
+  inp.value='';
+  addMsg(q,'user');
+  const loadEl=document.createElement('div');
+  loadEl.className='msg bot';
+  loadEl.innerHTML='<span class="loading"><span class="dot"></span><span class="dot"></span><span class="dot"></span> Analizando...</span>';
+  document.getElementById('chatBox').appendChild(loadEl);
+  document.getElementById('chatBox').scrollTop=9999;
+
+  if (API_KEY) {
+    const sysPrompt=`Eres un asistente estadístico experto. El usuario cargó el dataset "${DS.filename}". Responde SIEMPRE en español, de forma concisa y técnica. Usa HTML simple (<table><tr><th><td><strong><ul><li><p>) cuando muestres datos. No uses markdown ni bloques de código.`;
+    const userMsg=`${q}\n\n[CONTEXTO DEL DATASET]:\n${buildCtx()}`;
+    const messages=[...chatHistory,{role:'user',content:userMsg}];
+    try {
+      const res=await fetch('https://api.anthropic.com/v1/messages',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','x-api-key':API_KEY,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1200,system:sysPrompt,messages})
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const data=await res.json();
+      const reply=data.content?.[0]?.text||'Sin respuesta.';
+      loadEl.remove();
+      addMsg(reply,'bot');
+      chatHistory.push({role:'user',content:q});
+      chatHistory.push({role:'assistant',content:reply});
+      if (chatHistory.length>20) chatHistory=chatHistory.slice(-20);
+      return;
+    } catch(e) { console.warn('API error:',e.message); }
+  }
+
+  // Smart local fallback
+  loadEl.remove();
+  addMsg(smartLocalAnswer(q),'bot');
+}
+
+// ════════════════════════════════════════════════════════════════
+// SMART LOCAL ANALYSIS ENGINE (works without API key)
+// ════════════════════════════════════════════════════════════════
+function norm(s){ return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+
+function smartLocalAnswer(q) {
+  const ql = norm(q);
+  const nc = numCols(); const cc = catCols();
+  const findNumCol = () => nc.find(h=>ql.includes(norm(h))) || nc[0];
+  const findCatCol = () => cc.find(h=>ql.includes(norm(h))) || cc[0];
+
+  // ── Promedio / media ──
+  if (/promedio|media\b|mean|average/.test(ql)) {
+    const col=findNumCol(); if(!col) return 'No hay columnas numéricas.';
+    const vals=DS.rows.map(r=>parseFloat(r[colIdx(col)])).filter(v=>!isNaN(v));
+    const avg=vals.reduce((s,v)=>s+v,0)/vals.length;
+    return `<strong>Promedio de ${col}:</strong> <strong style="color:var(--accent)">${avg.toLocaleString('es-CO',{maximumFractionDigits:2})}</strong><br><small>n=${vals.length} · Mín: ${Math.min(...vals).toLocaleString('es-CO',{maximumFractionDigits:2})} · Máx: ${Math.max(...vals).toLocaleString('es-CO',{maximumFractionDigits:2})} · Suma: ${vals.reduce((s,v)=>s+v,0).toLocaleString('es-CO',{maximumFractionDigits:2})}</small>`;
+  }
+
+  // ── Suma / total ──
+  if (/\bsuma\b|total\b/.test(ql)) {
+    const col=findNumCol(); if(!col) return 'No hay columnas numéricas.';
+    const vals=DS.rows.map(r=>parseFloat(r[colIdx(col)])).filter(v=>!isNaN(v));
+    return `<strong>Total (suma) de ${col}:</strong> <strong style="color:var(--accent)">${vals.reduce((s,v)=>s+v,0).toLocaleString('es-CO',{maximumFractionDigits:2})}</strong> <small>(${vals.length} registros)</small>`;
+  }
+
+  // ── Máximo / mayor ──
+  if (/maximo|mayor|mas alto|highest|maximum|top/.test(ql) && !/top\s*\d/.test(ql)) {
+    const numCol=findNumCol(); if(!numCol) return 'No hay columnas numéricas.';
+    const ci=colIdx(numCol); const labelCol=findCatCol();
+    const sorted=[...DS.rows].sort((a,b)=>(parseFloat(b[ci])||0)-(parseFloat(a[ci])||0)).slice(0,10);
+    let html=`<strong>Top 10 — ${numCol} (mayor a menor)</strong><table><tr><th>#</th>${labelCol?`<th>${labelCol}</th>`:''}<th>${numCol}</th></tr>`;
+    sorted.forEach((r,i)=>{ html+=`<tr><td>${i+1}</td>${labelCol?`<td>${r[colIdx(labelCol)]??'—'}</td>`:''}<td><strong>${(parseFloat(r[ci])||0).toLocaleString('es-CO',{maximumFractionDigits:2})}</strong></td></tr>`; });
+    return html+'</table>';
+  }
+
+  // ── Mínimo / menor ──
+  if (/minimo|menor|mas bajo|lowest|minimum/.test(ql)) {
+    const numCol=findNumCol(); if(!numCol) return 'No hay columnas numéricas.';
+    const ci=colIdx(numCol); const labelCol=findCatCol();
+    const sorted=[...DS.rows].sort((a,b)=>(parseFloat(a[ci])||0)-(parseFloat(b[ci])||0)).slice(0,10);
+    let html=`<strong>10 menores — ${numCol}</strong><table><tr><th>#</th>${labelCol?`<th>${labelCol}</th>`:''}<th>${numCol}</th></tr>`;
+    sorted.forEach((r,i)=>{ html+=`<tr><td>${i+1}</td>${labelCol?`<td>${r[colIdx(labelCol)]??'—'}</td>`:''}<td>${(parseFloat(r[ci])||0).toLocaleString('es-CO',{maximumFractionDigits:2})}</td></tr>`; });
+    return html+'</table>';
+  }
+
+  // ── Frecuencia / categorías ──
+  if (/frecuencia|frecuentes|categorias|distribucion|cuantos|cuantas/.test(ql)) {
+    const col=findCatCol(); if(!col) return 'No hay columnas categóricas.';
+    const freq={};
+    DS.rows.forEach(r=>{const k=String(r[colIdx(col)]??'(vacío)');freq[k]=(freq[k]||0)+1;});
+    const sorted=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,20);
+    let html=`<strong>Distribución de ${col}</strong> — ${Object.keys(freq).length} categorías únicas<table><tr><th>Categoría</th><th>Frecuencia</th><th>%</th></tr>`;
+    sorted.forEach(([k,v])=>{ html+=`<tr><td>${k}</td><td>${v}</td><td>${(v/DS.rows.length*100).toFixed(1)}%</td></tr>`; });
+    return html+'</table>';
+  }
+
+  // ── Relación / comparación ──
+  if (/relacion|correlacion|vs\b|comparar|entre.*y|por\s/.test(ql)) {
+    const numCol=findNumCol(); const catCol=findCatCol();
+    if (numCol && catCol) {
+      const ci=colIdx(numCol), ci2=colIdx(catCol);
+      const agg={};
+      DS.rows.forEach(r=>{const k=String(r[ci2]??'(vacío)');const v=parseFloat(r[ci]);if(!agg[k])agg[k]={s:0,n:0,max:-Infinity};if(!isNaN(v)){agg[k].s+=v;agg[k].n++;if(v>agg[k].max)agg[k].max=v;}});
+      const sorted=Object.entries(agg).map(([k,x])=>({k,avg:x.n?x.s/x.n:0,sum:x.s,max:x.max===(-Infinity)?0:x.max,n:x.n})).sort((a,b)=>b.sum-a.sum).slice(0,15);
+      let html=`<strong>${numCol} por ${catCol}</strong><table><tr><th>${catCol}</th><th>Total</th><th>Promedio</th><th>Máximo</th><th>n</th></tr>`;
+      sorted.forEach(x=>{ html+=`<tr><td>${x.k}</td><td>${x.sum.toLocaleString('es-CO',{maximumFractionDigits:2})}</td><td>${x.avg.toFixed(2)}</td><td>${x.max.toLocaleString('es-CO',{maximumFractionDigits:2})}</td><td>${x.n}</td></tr>`; });
+      return html+'</table>';
+    }
+    if (nc.length>=2) {
+      const col1=nc[0], col2=nc.find(h=>h!==col1)||nc[1];
+      const ci1=colIdx(col1), ci2=colIdx(col2);
+      const pairs=DS.rows.map(r=>({x:parseFloat(r[ci1]),y:parseFloat(r[ci2])})).filter(p=>!isNaN(p.x)&&!isNaN(p.y));
+      const n=pairs.length, mx=pairs.reduce((s,p)=>s+p.x,0)/n, my=pairs.reduce((s,p)=>s+p.y,0)/n;
+      const num=pairs.reduce((s,p)=>s+(p.x-mx)*(p.y-my),0);
+      const den=Math.sqrt(pairs.reduce((s,p)=>s+(p.x-mx)**2,0)*pairs.reduce((s,p)=>s+(p.y-my)**2,0));
+      const r=den?num/den:0;
+      const interp=Math.abs(r)>0.7?'fuerte':Math.abs(r)>0.4?'moderada':'débil';
+      return `<strong>Correlación ${col1} vs ${col2}</strong><br>Pearson r = <strong style="color:var(--accent)">${r.toFixed(3)}</strong> — correlación <strong>${interp} ${r>=0?'positiva':'negativa'}</strong> (n=${n})<br><small>${Math.abs(r)>0.5?'Las variables tienden a moverse juntas.':'No hay una relación lineal clara.'}</small>`;
+    }
+  }
+
+  // ── Top N ranking ──
+  if (/top\s*\d|ranking|primeros/.test(ql)) {
+    const nMatch=ql.match(/\d+/); const topN=nMatch?Math.min(parseInt(nMatch[0]),50):10;
+    const numCol=findNumCol(); if(!numCol) return 'No hay columnas numéricas para el ranking.';
+    const ci=colIdx(numCol); const labelCol=findCatCol();
+    const sorted=[...DS.rows].sort((a,b)=>(parseFloat(b[ci])||0)-(parseFloat(a[ci])||0)).slice(0,topN);
+    let html=`<strong>Top ${topN} — ${numCol}</strong><table><tr><th>#</th>${labelCol?`<th>${labelCol}</th>`:''}<th>${numCol}</th></tr>`;
+    sorted.forEach((r,i)=>{ html+=`<tr><td><strong>${i+1}</strong></td>${labelCol?`<td>${r[colIdx(labelCol)]??'—'}</td>`:''}<td><strong>${(parseFloat(r[ci])||0).toLocaleString('es-CO',{maximumFractionDigits:2})}</strong></td></tr>`; });
+    return html+'</table>';
+  }
+
+  // ── Buscar categoría específica mencionada en la pregunta ──
+  for (const col of cc) {
+    const ci=colIdx(col);
+    const uniq=[...new Set(DS.rows.map(r=>String(r[ci]??'')))].filter(v=>v.length>2);
+    const mentioned=uniq.find(v=>ql.includes(norm(v)));
+    if (mentioned) {
+      const filtered=DS.rows.filter(r=>String(r[ci]??'')===mentioned);
+      let html=`<strong>${col} = "${mentioned}"</strong> — ${filtered.length} registros<table><tr><th>Columna</th><th>Estadística</th></tr>`;
+      DS.headers.forEach((h,hi)=>{
+        if (DS.colTypes[hi]==='num') {
+          const vals=filtered.map(r=>parseFloat(r[colIdx(h)])).filter(v=>!isNaN(v));
+          if (vals.length) { const sum=vals.reduce((s,v)=>s+v,0); html+=`<tr><td><strong>${h}</strong></td><td>Total: ${sum.toLocaleString('es-CO',{maximumFractionDigits:2})} · Prom: ${(sum/vals.length).toFixed(2)} · Máx: ${Math.max(...vals).toLocaleString('es-CO',{maximumFractionDigits:2})}</td></tr>`; }
+        } else {
+          const v=filtered[0]?.[colIdx(h)]; if(h!==col) html+=`<tr><td>${h}</td><td>${String(v??'—')}</td></tr>`;
+        }
+      });
+      return html+'</table>';
+    }
+  }
+
+  // ── Default: resumen estadístico completo ──
+  let html=`<strong>Resumen estadístico — "${DS.filename}"</strong><br><small>${DS.rows.length.toLocaleString()} registros · ${DS.headers.length} columnas</small><br><br><table><tr><th>Columna</th><th>Tipo</th><th>Estadística</th></tr>`;
+  DS.headers.forEach((h,i)=>{
+    const ci=colIdx(h);
+    let info='—';
+    if (DS.colTypes[i]==='num') {
+      const vals=DS.rows.map(r=>parseFloat(r[ci])).filter(v=>!isNaN(v));
+      if (vals.length) { const sum=vals.reduce((s,v)=>s+v,0); info=`Prom: ${(sum/vals.length).toFixed(2)} · Mín: ${Math.min(...vals).toFixed(2)} · Máx: ${Math.max(...vals).toFixed(2)} · n=${vals.length}`; }
+    } else {
+      const freq={};DS.rows.forEach(r=>{const k=String(r[ci]??'');freq[k]=(freq[k]||0)+1;});
+      const top=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,3);
+      info=`${Object.keys(freq).length} categ. — ${top.map(([k,c])=>`${k}(${c})`).join(', ')}`;
+    }
+    html+=`<tr><td><strong>${h}</strong></td><td style="color:var(--muted);font-family:'DM Mono',monospace;font-size:0.78rem;">${DS.colTypes[i]}</td><td style="font-size:0.8em">${info}</td></tr>`;
+  });
+  return html+`</table><br><small style="color:var(--muted)">💡 Ingresa tu API key de Anthropic (barra superior) para análisis interpretativo completo con IA.</small>`;
+}
+
+// ════════════════════════════════════════════════════════════════
+// REPORTE PDF
+// ════════════════════════════════════════════════════════════════
+let repCharts = {};
+
+function repPopulate() {
+  const sel=document.getElementById('repGroupCol');
+  const current=sel.value;
+  sel.innerHTML='<option value="">— Todo el dataset —</option>';
+  catCols().forEach(h=>{const o=document.createElement('option');o.value=h;o.textContent=h;if(h===current)o.selected=true;sel.appendChild(o);});
+  document.getElementById('repGroupValDiv').style.display='none';
+  sel.onchange=()=>{
+    const v=sel.value;
+    if (!v) { document.getElementById('repGroupValDiv').style.display='none'; return; }
+    const valSel=document.getElementById('repGroupVal');
+    const ci=colIdx(v);
+    const uniq=[...new Set(DS.rows.map(r=>String(r[ci]??'')).filter(Boolean))].sort();
+    valSel.innerHTML=uniq.map(u=>`<option value="${u}">${u}</option>`).join('');
+    document.getElementById('repGroupValDiv').style.display='block';
+  };
+}
+
+async function generateReport() {
+  if (!DS.headers.length) { alert('Carga un dataset primero.'); return; }
+  const groupCol=document.getElementById('repGroupCol').value;
+  const groupVal=groupCol ? document.getElementById('repGroupVal').value : '';
+
+  // Filter rows
+  let reportRows=DS.rows;
+  if (groupCol && groupVal) {
+    const ci=colIdx(groupCol);
+    reportRows=DS.rows.filter(r=>String(r[ci]??'')===groupVal);
+  }
+
+  if (!reportRows.length) {
+    document.getElementById('reportOut').style.display='block';
+    document.getElementById('reportContent').innerHTML='<p style="color:var(--accent3)">⚠ No se encontraron registros con ese filtro.</p>';
+    return;
+  }
+
+  document.getElementById('reportOut').style.display='block';
+  document.getElementById('reportCharts').style.display='none';
+  document.getElementById('btnExportPDF').style.display='none';
+
+  // Get filtered variables
+  const selNc = numColsFiltered('repV');
+  const selCc = catColsFiltered('repV');
+
+  // Always build local report immediately (no API dependency)
+  const localReport = buildLocalReport(reportRows, groupCol, groupVal, selNc, selCc);
+  document.getElementById('reportContent').innerHTML = localReport;
+  buildRepCharts(reportRows, selNc, selCc);
+  document.getElementById('btnExportPDF').style.display='inline-block';
+  window._repState={fname:DS.filename,groupCol,groupVal,rows:reportRows,selNc,selCc};
+
+  // Enhance with AI if key available
+  if (API_KEY) {
+    const statsStr=selNc.map(h=>{
+      const vals=reportRows.map(r=>parseFloat(r[colIdx(h)])).filter(v=>!isNaN(v));
+      if (!vals.length) return '';
+      const sum=vals.reduce((s,v)=>s+v,0);
+      return `${h}: n=${vals.length}, sum=${sum.toFixed(2)}, prom=${(sum/vals.length).toFixed(2)}, min=${Math.min(...vals).toFixed(2)}, max=${Math.max(...vals).toFixed(2)}`;
+    }).filter(Boolean).join(' | ');
+
+    const prompt=`Genera un análisis narrativo estadístico técnico-institucional en HTML.
+Dataset: "${DS.filename}"${groupCol?' · Filtro: '+groupCol+' = "'+groupVal+'"':''}
+Filas: ${reportRows.length} de ${DS.rows.length} totales.
+Variables numéricas: ${selNc.join(', ')||'ninguna'}
+Variables categóricas: ${selCc.join(', ')||'ninguna'}
+Estadísticas: ${statsStr||'Sin columnas numéricas seleccionadas.'}
+
+Escribe SOLO el cuerpo del análisis en HTML con <h3><p><ul><li><strong>. Secciones:
+<h3>Descripción y contexto</h3>
+<h3>Análisis de indicadores clave</h3>
+<h3>Hallazgos principales</h3>
+<h3>Recomendaciones</h3>
+Tono técnico-institucional. Español. Concreto con los datos.`;
+
+    callAI(prompt, 1800).then(txt=>{
+      const aiDiv=document.getElementById('repAISection');
+      if (aiDiv) aiDiv.innerHTML=`<div class="rep-alert" style="margin-bottom:12px;">🤖 Análisis narrativo generado con IA:</div><div class="rep-section">${txt}</div>`;
+    }).catch(()=>{});
+  }
+}
+
+function buildLocalReport(reportRows, groupCol, groupVal, nc, cc) {
+  if (!nc) nc=numCols(); if (!cc) cc=catCols();
+  const fecha=new Date().toLocaleDateString('es-CO');
+  const titulo=`${DS.filename}${groupCol?' · '+groupCol+': '+groupVal:''}`;
+
+  // KPI cards — only selected numeric cols
+  const kpiCards=nc.slice(0,8).map(h=>{
+    const vals=reportRows.map(r=>parseFloat(r[colIdx(h)])).filter(v=>!isNaN(v));
+    if (!vals.length) return '';
+    const sum=vals.reduce((s,v)=>s+v,0);
+    return `<div class="stat-card"><div class="stat-val" style="font-size:1.3rem;">${sum.toLocaleString('es-CO',{maximumFractionDigits:2})}</div><div class="stat-lbl">Total ${h}</div></div>
+            <div class="stat-card"><div class="stat-val" style="font-size:1.3rem;">${(sum/vals.length).toFixed(2)}</div><div class="stat-lbl">Prom. ${h}</div></div>`;
+  }).join('');
+
+  // Stats table — only selected numeric cols
+  let numTable=`<table><tr><th>Variable</th><th>n</th><th>Total</th><th>Promedio</th><th>Mínimo</th><th>Máximo</th></tr>`;
+  nc.forEach(h=>{
+    const vals=reportRows.map(r=>parseFloat(r[colIdx(h)])).filter(v=>!isNaN(v));
+    if (!vals.length) return;
+    const sum=vals.reduce((s,v)=>s+v,0);
+    numTable+=`<tr><td><strong>${h}</strong></td><td>${vals.length}</td><td>${sum.toLocaleString('es-CO',{maximumFractionDigits:2})}</td><td>${(sum/vals.length).toFixed(2)}</td><td>${Math.min(...vals).toLocaleString('es-CO',{maximumFractionDigits:2})}</td><td>${Math.max(...vals).toLocaleString('es-CO',{maximumFractionDigits:2})}</td></tr>`;
+  });
+  numTable+='</table>';
+
+  // Category distributions
+  let catSections='';
+  cc.slice(0,4).forEach(h=>{
+    const freq={};
+    reportRows.forEach(r=>{const k=String(r[colIdx(h)]??'(vacío)');freq[k]=(freq[k]||0)+1;});
+    const sorted=Object.entries(freq).sort((a,b)=>b[1]-a[1]);
+    if (sorted.length<=1) return;
+    catSections+=`<h3>Distribución — ${h}</h3><table><tr><th>Categoría</th><th>Frecuencia</th><th>%</th></tr>`;
+    sorted.slice(0,15).forEach(([k,v])=>{ catSections+=`<tr><td>${k}</td><td>${v}</td><td>${(v/reportRows.length*100).toFixed(1)}%</td></tr>`; });
+    catSections+='</table>';
+  });
+
+  // Top 10 for each numeric col by first cat col
+  let topSection='';
+  if (nc.length && cc.length) {
+    const numH=nc[0], catH=cc[0];
+    const ci=colIdx(numH), ci2=colIdx(catH);
+    const agg={};
+    reportRows.forEach(r=>{const k=String(r[ci2]??'(vacío)');const v=parseFloat(r[ci]);if(!isNaN(v)){if(!agg[k])agg[k]=0;agg[k]+=v;}});
+    const sorted=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,10);
+    topSection=`<h3>Top 10 — ${numH} por ${catH}</h3><table><tr><th>#</th><th>${catH}</th><th>${numH}</th></tr>`;
+    sorted.forEach(([k,v],i)=>{ topSection+=`<tr><td>${i+1}</td><td>${k}</td><td><strong>${v.toLocaleString('es-CO',{maximumFractionDigits:2})}</strong></td></tr>`; });
+    topSection+='</table>';
+  }
+
+  return `
+    <div class="rep-header">
+      <h2>Reporte Estadístico — ${titulo}</h2>
+      <p>Filas analizadas: <strong>${reportRows.length.toLocaleString()}</strong> de ${DS.rows.length.toLocaleString()} totales · Columnas: ${DS.headers.length} · ${fecha}</p>
+    </div>
+    <div class="stats-grid" style="margin-bottom:20px;">
+      <div class="stat-card"><div class="stat-val">${reportRows.length.toLocaleString()}</div><div class="stat-lbl">Registros analizados</div></div>
+      <div class="stat-card"><div class="stat-val">${DS.headers.length}</div><div class="stat-lbl">Variables</div></div>
+      <div class="stat-card"><div class="stat-val">${nc.length}</div><div class="stat-lbl">Vars. numéricas</div></div>
+      <div class="stat-card"><div class="stat-val">${cc.length}</div><div class="stat-lbl">Vars. categóricas</div></div>
+      ${kpiCards}
+    </div>
+    <div class="rep-section">
+      <h3>Estadísticas descriptivas por variable numérica</h3>
+      ${nc.length?numTable:'<p style="color:var(--muted)">No hay columnas numéricas en este dataset.</p>'}
+      ${catSections}
+      ${topSection}
+    </div>
+    <div id="repAISection" style="margin-top:20px;">${API_KEY?'<span class="loading"><span class="dot"></span><span class="dot"></span><span class="dot"></span> Generando análisis narrativo con IA...</span>':'<div class="rep-alert">💡 Agrega tu API key en la barra superior para obtener un análisis narrativo e interpretativo con IA.</div>'}</div>
+  `;
+}
+
+function buildRepCharts(rows, nc, cc) {
+  if (!nc) nc=numCols(); if (!cc) cc=catCols();
+  Object.values(repCharts).forEach(c=>{try{c.destroy();}catch(e){}});
+  repCharts={};
+  document.getElementById('reportCharts').style.display='block';
+
+  // Chart 1: first selected num col by first selected cat col
+  if (nc.length && cc.length) {
+    const h=nc[0]; const ch=cc[0];
+    const ci=colIdx(h); const ci2=colIdx(ch);
+    const agg={};
+    rows.forEach(r=>{const k=String(r[ci2]??'').slice(0,30)||'(vacío)';const v=parseFloat(r[ci]);agg[k]=(agg[k]||0)+(isNaN(v)?0:v);});
+    const sorted=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,15);
+    document.getElementById('rc1Title').textContent=`${h} POR ${ch.toUpperCase()} (TOP 15)`;
+    const c1ctx=document.getElementById('rc1').getContext('2d');
+    repCharts.c1=new Chart(c1ctx,{type:'bar',data:{labels:sorted.map(x=>x[0]),datasets:[{label:h,data:sorted.map(x=>x[1]),backgroundColor:sorted.map((_,i)=>PALETTE[i%PALETTE.length]),borderRadius:4}]},options:{...chartOpts(h),indexAxis:sorted.length>8?'y':'x'}});
+  } else if (nc.length) {
+    const h=nc[0]; const vals=rows.map(r=>parseFloat(r[colIdx(h)])).filter(v=>!isNaN(v)).sort((a,b)=>a-b);
+    if (vals.length < 2) return;
+    const bins=10; const min=vals[0],range=vals[vals.length-1]-min,step=range/bins||1;
+    const bkts=Array.from({length:bins},(_,i)=>({l:(min+i*step).toFixed(1),c:vals.filter(v=>v>=min+i*step&&v<min+(i+1)*step).length}));
+    document.getElementById('rc1Title').textContent=`DISTRIBUCIÓN — ${h}`;
+    const c1ctx=document.getElementById('rc1').getContext('2d');
+    repCharts.c1=new Chart(c1ctx,{type:'bar',data:{labels:bkts.map(b=>b.l),datasets:[{label:h,data:bkts.map(b=>b.c),backgroundColor:'rgba(232,197,71,0.7)',borderRadius:4}]},options:chartOpts('Frecuencia')});
+  }
+
+  // Chart 2: second selected num or cat frequency donut
+  if (nc.length>1 && cc.length) {
+    const h=nc[1]; const ch=cc[0];
+    const ci=colIdx(h); const ci2=colIdx(ch);
+    const agg={};
+    rows.forEach(r=>{const k=String(r[ci2]??'').slice(0,30)||'(vacío)';const v=parseFloat(r[ci]);agg[k]=(agg[k]||0)+(isNaN(v)?0:v);});
+    const sorted=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,10);
+    document.getElementById('rc2Title').textContent=`${h} POR ${ch.toUpperCase()} (TOP 10)`;
+    const c2ctx=document.getElementById('rc2').getContext('2d');
+    repCharts.c2=new Chart(c2ctx,{type:'doughnut',data:{labels:sorted.map(x=>x[0]),datasets:[{data:sorted.map(x=>x[1]),backgroundColor:sorted.map((_,i)=>PALETTE[i%PALETTE.length]),borderWidth:1}]},options:{plugins:{legend:{labels:{color:'#7a8099',font:{size:9}}},tooltip:{backgroundColor:'#1e222d',titleColor:'#e8c547',bodyColor:'#e8eaf0'}}}});
+  } else if (cc.length) {
+    const ch=cc[0]; const freq={};
+    rows.forEach(r=>{const k=String(r[colIdx(ch)]??'').slice(0,30)||'(vacío)';freq[k]=(freq[k]||0)+1;});
+    const sorted=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,10);
+    document.getElementById('rc2Title').textContent=`FRECUENCIA — ${ch.toUpperCase()}`;
+    const c2ctx=document.getElementById('rc2').getContext('2d');
+    repCharts.c2=new Chart(c2ctx,{type:'doughnut',data:{labels:sorted.map(x=>x[0]),datasets:[{data:sorted.map(x=>x[1]),backgroundColor:sorted.map((_,i)=>PALETTE[i%PALETTE.length]),borderWidth:1}]},options:{plugins:{legend:{labels:{color:'#7a8099',font:{size:9}}},tooltip:{backgroundColor:'#1e222d',titleColor:'#e8c547',bodyColor:'#e8eaf0'}}}});
+  }
+}
+
+function exportPDF() {
+  if (!window._repState) return;
+  const {jsPDF}=window.jspdf;
+  const {fname,groupCol,groupVal,rows,selNc,selCc}=window._repState;
+  const nc = selNc || numCols();
+  const cc = selCc || catCols();
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=210,M=14;
+  const appName = document.getElementById('editAppName')?.value || 'Asistente Estadístico';
+  const appSub = document.getElementById('editAppSub')?.value || 'Gobernación de Antioquia';
+
+  doc.setFillColor(13,15,20);doc.rect(0,0,W,297,'F');
+  doc.setFillColor(232,197,71);doc.rect(0,0,W,4,'F');
+  doc.setFillColor(30,34,45);doc.rect(0,4,W,36,'F');
+  doc.setTextColor(232,197,71);doc.setFont('helvetica','bold');doc.setFontSize(7);
+  doc.text(`${appSub.toUpperCase()} · ${appName.toUpperCase()}`,M,12);
+  doc.setTextColor(232,240,255);doc.setFontSize(18);
+  doc.text('REPORTE ESTADÍSTICO',M,24);
+  doc.setFontSize(10);doc.setTextColor(232,197,71);
+  doc.text(fname.toUpperCase()+(groupCol?' · '+groupCol+': '+groupVal:''),M,32);
+
+  let y=50;
+  // KPIs from selected numeric cols
+  const kpiCols = nc.slice(0,5);
+  const bw=(W-2*M-4*3)/Math.max(kpiCols.length,1);
+  kpiCols.forEach((h,i)=>{
+    const vals=rows.map(r=>parseFloat(r[colIdx(h)])).filter(v=>!isNaN(v));
+    if (!vals.length) return;
+    const sum=vals.reduce((s,v)=>s+v,0);
+    const x=M+i*(bw+3);
+    doc.setFillColor(22,25,32);doc.roundedRect(x,y,bw,20,2,2,'F');
+    doc.setDrawColor(42,47,62);doc.roundedRect(x,y,bw,20,2,2,'S');
+    doc.setTextColor(232,197,71);doc.setFont('helvetica','bold');doc.setFontSize(8);
+    doc.text(sum.toLocaleString('es-CO',{maximumFractionDigits:1}),x+bw/2,y+10,{align:'center'});
+    doc.setTextColor(122,128,153);doc.setFont('helvetica','normal');doc.setFontSize(5);
+    doc.text(h.slice(0,20),x+bw/2,y+16,{align:'center'});
+  });
+  y+=32;
+
+  // Stats table
+  doc.setFillColor(232,197,71);doc.rect(M,y,W-2*M,6,'F');
+  doc.setTextColor(13,15,20);doc.setFont('helvetica','bold');doc.setFontSize(7.5);
+  doc.text('ESTADÍSTICAS DESCRIPTIVAS',M+2,y+4);y+=6;
+  nc.forEach(h=>{
+    const vals=rows.map(r=>parseFloat(r[colIdx(h)])).filter(v=>!isNaN(v));
+    if (!vals.length) return;
+    const sum=vals.reduce((s,v)=>s+v,0);
+    doc.setFillColor(22,25,32);doc.rect(M,y,W-2*M,5,'F');
+    doc.setTextColor(200,220,245);doc.setFont('helvetica','normal');doc.setFontSize(7);
+    doc.text(h.slice(0,28),M+2,y+3.5);
+    doc.text(`Total: ${sum.toFixed(2)}`,M+80,y+3.5);
+    doc.text(`Prom: ${(sum/vals.length).toFixed(2)}`,M+120,y+3.5);
+    doc.text(`Mín: ${Math.min(...vals).toFixed(2)}  Máx: ${Math.max(...vals).toFixed(2)}`,M+155,y+3.5);
+    y+=5;
+    if(y>265){doc.addPage();doc.setFillColor(13,15,20);doc.rect(0,0,W,297,'F');y=20;}
+  });
+  y+=4;
+
+  // Category distributions
+  cc.slice(0,3).forEach(ch=>{
+    const freq={};rows.forEach(r=>{const k=String(r[colIdx(ch)]??'(vacío)').slice(0,25);freq[k]=(freq[k]||0)+1;});
+    const sorted=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,10);
+    if(sorted.length<=1) return;
+    if(y>230){doc.addPage();doc.setFillColor(13,15,20);doc.rect(0,0,W,297,'F');y=20;}
+    doc.setFillColor(42,47,62);doc.rect(M,y,W-2*M,5,'F');
+    doc.setTextColor(232,197,71);doc.setFont('helvetica','bold');doc.setFontSize(7);
+    doc.text(`DISTRIBUCIÓN — ${ch.toUpperCase()}`,M+2,y+3.5);y+=5;
+    sorted.forEach(([k,v])=>{
+      doc.setFillColor(22,25,32);doc.rect(M,y,W-2*M,4.5,'F');
+      doc.setTextColor(200,220,245);doc.setFont('helvetica','normal');doc.setFontSize(6.5);
+      doc.text(k,M+2,y+3.2);
+      doc.text(`${v} (${(v/rows.length*100).toFixed(1)}%)`,M+120,y+3.2);
+      // bar
+      doc.setFillColor(42,47,62);doc.rect(M+60,y+1,60,2.2,'F');
+      doc.setFillColor(232,197,71);doc.rect(M+60,y+1,60*v/sorted[0][1],2.2,'F');
+      y+=4.5;
+      if(y>270){doc.addPage();doc.setFillColor(13,15,20);doc.rect(0,0,W,297,'F');y=20;}
+    });
+    y+=3;
+  });
+
+  // Footer
+  const tp=doc.internal.getNumberOfPages();
+  for(let p=1;p<=tp;p++){
+    doc.setPage(p);
+    doc.setFillColor(22,25,32);doc.rect(0,285,W,12,'F');
+    doc.setTextColor(122,128,153);doc.setFont('helvetica','normal');doc.setFontSize(6.5);
+    doc.text(`${appName} · ${fname} · ${new Date().toLocaleDateString('es-CO')} · Pág. ${p}/${tp}`,W/2,292,{align:'center'});
+  }
+  doc.save(`Reporte_${fname.replace(/[^a-zA-Z0-9]/g,'_')}.pdf`);
+}
+
+// ════════════════════════════════════════════════════════════════
+// DASHBOARD
+// ════════════════════════════════════════════════════════════════
+let dashCharts={};
+
+function buildLocalDashSummary() {
+  return buildLocalDashSummaryFiltered(numCols(), catCols());
+}
+
+function buildLocalDashSummaryFiltered(nc, cc) {
+  let html=`<p>El dataset <strong>"${DS.filename}"</strong> contiene <strong>${DS.rows.length.toLocaleString()} registros</strong>.</p>`;
+  if (nc.length) {
+    html+=`<p><strong>Variables numéricas analizadas (${nc.length}):</strong> `;
+    html+=nc.slice(0,6).map(h=>{
+      const vals=DS.rows.map(r=>parseFloat(r[colIdx(h)])).filter(v=>!isNaN(v));
+      if (!vals.length) return h;
+      const sum=vals.reduce((s,v)=>s+v,0);
+      return `<strong>${h}</strong> (total: ${sum.toLocaleString('es-CO',{maximumFractionDigits:2})}, prom: ${(sum/vals.length).toFixed(2)})`;
+    }).join(' · ')+'.</p>';
+  }
+  if (cc.length) {
+    html+=`<p><strong>Variables categóricas (${cc.length}):</strong> `;
+    html+=cc.slice(0,4).map(h=>{
+      const freq={};DS.rows.forEach(r=>{const k=String(r[colIdx(h)]??'');freq[k]=(freq[k]||0)+1;});
+      const top=Object.entries(freq).sort((a,b)=>b[1]-a[1])[0];
+      return `<strong>${h}</strong> (${Object.keys(freq).length} categorías, más frecuente: ${top?.[0]||'—'})`;
+    }).join(' · ')+'.</p>';
+  }
+  html+=`<p style="color:var(--muted);font-size:0.84rem;">💡 Agrega una API key arriba para obtener un resumen interpretativo con IA.</p>`;
+  return html;
+}
+
+function buildCtxFiltered(nc, cc) {
+  let ctx = `Dataset: "${DS.filename}" · ${DS.rows.length} filas.\n`;
+  ctx += `Variables numéricas seleccionadas: ${nc.join(', ')}\n`;
+  ctx += `Variables categóricas seleccionadas: ${cc.join(', ')}\n`;
+  nc.forEach(h=>{
+    const vals=DS.rows.map(r=>parseFloat(r[colIdx(h)])).filter(v=>!isNaN(v));
+    if (!vals.length) return;
+    const sum=vals.reduce((s,v)=>s+v,0);
+    ctx+=`${h}: total=${sum.toFixed(2)}, prom=${(sum/vals.length).toFixed(2)}, min=${Math.min(...vals).toFixed(2)}, max=${Math.max(...vals).toFixed(2)}, n=${vals.length}\n`;
+  });
+  cc.forEach(h=>{
+    const freq={};DS.rows.forEach(r=>{const k=String(r[colIdx(h)]??'');freq[k]=(freq[k]||0)+1;});
+    const top=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    ctx+=`${h} (top categ.): ${top.map(([k,c])=>`${k}=${c}`).join(', ')}\n`;
+  });
+  return ctx;
+}
+
+function onDashGroupChange() {
+  if (!DS.headers.length) return;
+  const sel=document.getElementById('dashGroupCol');
+  const cur=sel.value;
+  sel.innerHTML='<option value="">— Auto —</option>';
+  catCols().forEach(h=>{const o=document.createElement('option');o.value=h;o.textContent=h;if(h===cur)o.selected=true;sel.appendChild(o);});
+}
+
+async function buildDashboard() {
+  if (!DS.headers.length){alert('Carga un dataset primero.');return;}
+  Object.values(dashCharts).forEach(c=>{try{c.destroy();}catch(e){}});dashCharts={};
+  document.getElementById('dashOut').style.display='block';
+
+  // Use only selected variables
+  const nc = numColsFiltered('dashV');
+  const cc = catColsFiltered('dashV');
+  const groupCol = document.getElementById('dashGroupCol').value || (cc[0]||'');
+
+  if (!nc.length && !cc.length) {
+    document.getElementById('dashResumen').innerHTML='<p style="color:var(--accent3)">⚠ No hay variables seleccionadas. Abre "Seleccionar variables" y elige al menos una.</p>';
+    return;
+  }
+
+  // KPIs
+  const kpiData=[];
+  kpiData.push({v:DS.rows.length.toLocaleString(),l:'Total registros'});
+  kpiData.push({v:nc.length+cc.length,l:'Variables seleccionadas'});
+  nc.slice(0,4).forEach(h=>{
+    const vals=DS.rows.map(r=>parseFloat(r[colIdx(h)])).filter(v=>!isNaN(v));
+    if (!vals.length) return;
+    const sum=vals.reduce((s,v)=>s+v,0);
+    kpiData.push({v:sum.toLocaleString('es-CO',{maximumFractionDigits:2}),l:'Total '+h});
+    kpiData.push({v:(sum/vals.length).toFixed(2),l:'Prom. '+h});
+  });
+  if (groupCol) kpiData.push({v:[...new Set(DS.rows.map(r=>String(r[colIdx(groupCol)]??'')).filter(Boolean))].length,l:'Categ. en '+groupCol});
+  document.getElementById('dashKPIs').innerHTML=kpiData.map(k=>`<div class="stat-card"><div class="stat-val">${k.v}</div><div class="stat-lbl">${k.l}</div></div>`).join('');
+
+  // Resumen
+  const dashResEl = document.getElementById('dashResumen');
+  if (API_KEY) {
+    dashResEl.innerHTML='<span class="loading"><span class="dot"></span><span class="dot"></span><span class="dot"></span> Generando resumen con IA...</span>';
+    (async()=>{
+      try {
+        const filtCtx = buildCtxFiltered(nc, cc);
+        const txt=await callAI(`Genera un resumen ejecutivo BREVE (3-4 párrafos) en HTML (<p><ul><li><strong>) para un tomador de decisiones. Resalta hallazgos clave y 3 recomendaciones. Español, tono técnico.\n\n${filtCtx}`);
+        dashResEl.innerHTML=txt;
+      } catch(e){ dashResEl.innerHTML=buildLocalDashSummaryFiltered(nc,cc); }
+    })();
+  } else {
+    dashResEl.innerHTML=buildLocalDashSummaryFiltered(nc,cc);
+  }
+
+  // Chart 1: first meaningful num by groupCol
+  if (nc.length && groupCol) {
+    const h=nc[0]; const ci=colIdx(h); const ci2=colIdx(groupCol);
+    const agg={};
+    DS.rows.forEach(r=>{const k=String(r[ci2]??'').slice(0,30)||'(vacío)';const v=parseFloat(r[ci]);agg[k]=(agg[k]||0)+(isNaN(v)?0:v);});
+    const sorted=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,15);
+    document.getElementById('dc1T').textContent=`${h} POR ${groupCol.toUpperCase()}`;
+    const ctx1=document.getElementById('dc1').getContext('2d');
+    dashCharts.c1=new Chart(ctx1,{type:'bar',data:{labels:sorted.map(x=>x[0]),datasets:[{label:h,data:sorted.map(x=>x[1]),backgroundColor:sorted.map((_,i)=>PALETTE[i%PALETTE.length]),borderRadius:4}]},options:{...chartOpts(h),indexAxis:sorted.length>8?'y':'x'}});
+  } else if (nc.length>1) {
+    const h1=nc[0],h2=nc[1];
+    const pts=DS.rows.map(r=>({x:parseFloat(r[colIdx(h1)]),y:parseFloat(r[colIdx(h2)])})).filter(p=>!isNaN(p.x)&&!isNaN(p.y)).slice(0,300);
+    document.getElementById('dc1T').textContent=`${h1} VS ${h2}`;
+    const ctx1=document.getElementById('dc1').getContext('2d');
+    dashCharts.c1=new Chart(ctx1,{type:'scatter',data:{datasets:[{label:`${h1} vs ${h2}`,data:pts,backgroundColor:'rgba(232,197,71,0.5)',pointRadius:4}]},options:{...chartOpts(),plugins:{legend:{display:false},tooltip:{backgroundColor:'#1e222d',titleColor:'#e8c547',bodyColor:'#e8eaf0'}}}});
+  } else if (nc.length) {
+    const h=nc[0];
+    const vals=DS.rows.map(r=>parseFloat(r[colIdx(h)])).filter(v=>!isNaN(v)).sort((a,b)=>a-b);
+    if (vals.length < 2) { document.getElementById('dc1T').textContent='Sin suficientes datos'; }
+    else {
+      const bins=12,min=vals[0],range=vals[vals.length-1]-min,step=range/bins||1;
+      const bkts=Array.from({length:bins},(_,i)=>({l:(min+i*step).toFixed(1),c:vals.filter(v=>v>=min+i*step&&v<min+(i+1)*step).length}));
+      document.getElementById('dc1T').textContent=`DISTRIBUCIÓN ${h}`;
+      const ctx1=document.getElementById('dc1').getContext('2d');
+      dashCharts.c1=new Chart(ctx1,{type:'bar',data:{labels:bkts.map(b=>b.l),datasets:[{label:h,data:bkts.map(b=>b.c),backgroundColor:'rgba(232,197,71,0.7)',borderRadius:4}]},options:chartOpts('Frecuencia')});
+    }
+  }
+
+  // Chart 2: second num or cat donut
+  if (nc.length>1 && groupCol) {
+    const h=nc[1]; const ci=colIdx(h); const ci2=colIdx(groupCol);
+    const agg={};
+    DS.rows.forEach(r=>{const k=String(r[ci2]??'').slice(0,25)||'(vacío)';const v=parseFloat(r[ci]);agg[k]=(agg[k]||0)+(isNaN(v)?0:v);});
+    const top=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,10);
+    document.getElementById('dc2T').textContent=`${h} POR ${groupCol.toUpperCase()} (TOP 10)`;
+    const ctx2=document.getElementById('dc2').getContext('2d');
+    dashCharts.c2=new Chart(ctx2,{type:'doughnut',data:{labels:top.map(x=>x[0]),datasets:[{data:top.map(x=>x[1]),backgroundColor:top.map((_,i)=>PALETTE[i%PALETTE.length]),borderWidth:1}]},options:{plugins:{legend:{labels:{color:'#7a8099',font:{size:9}}},tooltip:{backgroundColor:'#1e222d',titleColor:'#e8c547',bodyColor:'#e8eaf0'}}}});
+  } else if (groupCol) {
+    const freq={};
+    DS.rows.forEach(r=>{const k=String(r[colIdx(groupCol)]??'').slice(0,25)||'(vacío)';freq[k]=(freq[k]||0)+1;});
+    const top=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,10);
+    document.getElementById('dc2T').textContent=`FRECUENCIA ${groupCol.toUpperCase()}`;
+    const ctx2=document.getElementById('dc2').getContext('2d');
+    dashCharts.c2=new Chart(ctx2,{type:'doughnut',data:{labels:top.map(x=>x[0]),datasets:[{data:top.map(x=>x[1]),backgroundColor:top.map((_,i)=>PALETTE[i%PALETTE.length]),borderWidth:1}]},options:{plugins:{legend:{labels:{color:'#7a8099',font:{size:9}}},tooltip:{backgroundColor:'#1e222d',titleColor:'#e8c547',bodyColor:'#e8eaf0'}}}});
+  } else if (cc.length) {
+    const ch=cc[0]; const freq={};
+    DS.rows.forEach(r=>{const k=String(r[colIdx(ch)]??'').slice(0,25)||'(vacío)';freq[k]=(freq[k]||0)+1;});
+    const top=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,10);
+    document.getElementById('dc2T').textContent=`FRECUENCIA ${ch.toUpperCase()}`;
+    const ctx2=document.getElementById('dc2').getContext('2d');
+    dashCharts.c2=new Chart(ctx2,{type:'doughnut',data:{labels:top.map(x=>x[0]),datasets:[{data:top.map(x=>x[1]),backgroundColor:top.map((_,i)=>PALETTE[i%PALETTE.length]),borderWidth:1}]},options:{plugins:{legend:{labels:{color:'#7a8099',font:{size:9}}},tooltip:{backgroundColor:'#1e222d',titleColor:'#e8c547',bodyColor:'#e8eaf0'}}}});
+  }
+
+  // Chart 3: numeric summary (only selected vars)
+  if (nc.length>0) {
+    const labels=nc.slice(0,8);
+    const stats=labels.map(h=>{
+      const vals=DS.rows.map(r=>parseFloat(r[colIdx(h)])).filter(v=>!isNaN(v));
+      const sum=vals.reduce((s,v)=>s+v,0);
+      return {h,avg:vals.length?(sum/vals.length):0};
+    }).filter(s=>s.avg!==0);
+    document.getElementById('dc3T').textContent='PROMEDIO POR VARIABLE NUMÉRICA';
+    const ctx3=document.getElementById('dc3').getContext('2d');
+    dashCharts.c3=new Chart(ctx3,{type:'bar',data:{labels:stats.map(s=>s.h),datasets:[{label:'Promedio',data:stats.map(s=>s.avg),backgroundColor:PALETTE,borderRadius:5}]},options:{...chartOpts('Promedio'),indexAxis:stats.length>3?'y':'x'}});
+  }
+
+  // Chart 4: second cat distribution
+  if (cc.length>1) {
+    const ch=cc[1]; const freq={};
+    DS.rows.forEach(r=>{const k=String(r[colIdx(ch)]??'').slice(0,25)||'(vacío)';freq[k]=(freq[k]||0)+1;});
+    const top=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,8);
+    document.getElementById('dc4T').textContent=`DISTRIBUCIÓN ${ch.toUpperCase()}`;
+    const ctx4=document.getElementById('dc4').getContext('2d');
+    dashCharts.c4=new Chart(ctx4,{type:'bar',data:{labels:top.map(x=>x[0]),datasets:[{label:'Frecuencia',data:top.map(x=>x[1]),backgroundColor:PALETTE,borderRadius:4}]},options:chartOpts('Registros')});
+  }
+
+  // Table: top 20 rows with all cols
+  document.getElementById('dashTableTitle').textContent=`PRIMEROS 20 REGISTROS — ${DS.filename}`;
+  const showH=DS.headers.slice(0,8);
+  document.getElementById('dashTable').innerHTML=`<tr>${showH.map(h=>`<th>${h}</th>`).join('')}</tr>`+DS.rows.slice(0,20).map(r=>`<tr>${showH.map(h=>`<td>${String(r[colIdx(h)]??'').slice(0,50)}</td>`).join('')}</tr>`).join('');
+}
+
+// ════════════════════════════════════════════════════════════════
+// EXPLORADOR
+// ════════════════════════════════════════════════════════════════
+let expChart=null;
+
+function onExpModeChange() {
+  if (!DS.headers.length) return;
+  const mode=document.getElementById('expMode').value;
+  const nc=numCols(); const cc=catCols();
+  let html='';
+
+  if (mode==='dist_cat') {
+    html=`<div><label style="font-size:0.75rem;color:var(--muted);">COLUMNA CATEGORÍA</label><br><select id="e1" onchange="runExp()"><option value="">—</option>${cc.map(h=>`<option>${h}</option>`).join('')}</select></div>`;
+  } else if (mode==='dist_num') {
+    html=`<div><label style="font-size:0.75rem;color:var(--muted);">COLUMNA NUMÉRICA</label><br><select id="e1" onchange="runExp()"><option value="">—</option>${nc.map(h=>`<option>${h}</option>`).join('')}</select></div>
+    <div><label style="font-size:0.75rem;color:var(--muted);">N° INTERVALOS</label><br><select id="e2" onchange="runExp()"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></div>`;
+  } else if (mode==='num_by_cat') {
+    html=`<div><label style="font-size:0.75rem;color:var(--muted);">COLUMNA NUMÉRICA</label><br><select id="e1" onchange="runExp()"><option value="">—</option>${nc.map(h=>`<option>${h}</option>`).join('')}</select></div>
+    <div><label style="font-size:0.75rem;color:var(--muted);">COLUMNA CATEGORÍA</label><br><select id="e2" onchange="runExp()"><option value="">—</option>${cc.map(h=>`<option>${h}</option>`).join('')}</select></div>
+    <div><label style="font-size:0.75rem;color:var(--muted);">FUNCIÓN</label><br><select id="e3" onchange="runExp()"><option value="sum">Suma</option><option value="avg">Promedio</option><option value="count">Conteo</option><option value="max">Máximo</option><option value="min">Mínimo</option></select></div>`;
+  } else if (mode==='scatter') {
+    html=`<div><label style="font-size:0.75rem;color:var(--muted);">EJE X (numérico)</label><br><select id="e1" onchange="runExp()"><option value="">—</option>${nc.map(h=>`<option>${h}</option>`).join('')}</select></div>
+    <div><label style="font-size:0.75rem;color:var(--muted);">EJE Y (numérico)</label><br><select id="e2" onchange="runExp()"><option value="">—</option>${nc.map(h=>`<option>${h}</option>`).join('')}</select></div>
+    <div><label style="font-size:0.75rem;color:var(--muted);">ETIQUETA (opcional)</label><br><select id="e3" onchange="runExp()"><option value="">—</option>${cc.map(h=>`<option>${h}</option>`).join('')}</select></div>`;
+  } else if (mode==='trend') {
+    html=`<div><label style="font-size:0.75rem;color:var(--muted);">EJE X (tiempo/categoría)</label><br><select id="e1" onchange="runExp()"><option value="">—</option>${[...cc,...nc].map(h=>`<option>${h}</option>`).join('')}</select></div>
+    <div><label style="font-size:0.75rem;color:var(--muted);">EJE Y (numérico)</label><br><select id="e2" onchange="runExp()"><option value="">—</option>${nc.map(h=>`<option>${h}</option>`).join('')}</select></div>
+    <div><label style="font-size:0.75rem;color:var(--muted);">FUNCIÓN</label><br><select id="e3" onchange="runExp()"><option value="sum">Suma</option><option value="avg">Promedio</option><option value="count">Conteo</option></select></div>`;
+  } else if (mode==='top_n') {
+    html=`<div><label style="font-size:0.75rem;color:var(--muted);">COLUMNA VALOR</label><br><select id="e1" onchange="runExp()"><option value="">—</option>${nc.map(h=>`<option>${h}</option>`).join('')}</select></div>
+    <div><label style="font-size:0.75rem;color:var(--muted);">ETIQUETA</label><br><select id="e2" onchange="runExp()"><option value="">—</option>${cc.map(h=>`<option>${h}</option>`).join('')}</select></div>
+    <div><label style="font-size:0.75rem;color:var(--muted);">TOP N</label><br><select id="e3" onchange="runExp()"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option></select></div>`;
+  }
+
+  html+=`<button class="btn" onclick="runExp()" style="align-self:flex-end;">▶ Actualizar</button>`;
+  document.getElementById('expControls').innerHTML=html;
+}
+
+function runExp() {
+  if (!DS.headers.length) return;
+  if (expChart){try{expChart.destroy();}catch(e){}expChart=null;}
+  const mode=document.getElementById('expMode').value;
+  const g=id=>{const el=document.getElementById(id);return el?el.value:'';};
+  const e1=g('e1'),e2=g('e2'),e3=g('e3');
+  const ctx=document.getElementById('expChart').getContext('2d');
+  const titleEl=document.getElementById('expTitle');
+  const statsEl=document.getElementById('expStats');
+
+  const showStats=items=>{statsEl.style.display='grid';statsEl.innerHTML=items.map(i=>`<div class="stat-card"><div class="stat-val">${i.v}</div><div class="stat-lbl">${i.l}</div></div>`).join('');};
+
+  if (mode==='dist_cat') {
+    if (!e1){titleEl.textContent='Selecciona una columna categoría';return;}
+    const freq={};
+    DS.rows.forEach(r=>{const k=String(r[colIdx(e1)]??'').slice(0,40)||'(vacío)';freq[k]=(freq[k]||0)+1;});
+    const sorted=Object.entries(freq).sort((a,b)=>b[1]-a[1]);
+    titleEl.textContent=`DISTRIBUCIÓN DE FRECUENCIA — ${e1.toUpperCase()}`;
+    showStats([{v:sorted.length,l:'Categorías únicas'},{v:DS.rows.length,l:'Total registros'},{v:sorted[0]?.[0]||'—',l:'Más frecuente'},{v:sorted[0]?.[1]||0,l:'Frecuencia máx.'}]);
+    expChart=new Chart(ctx,{type:'bar',data:{labels:sorted.map(x=>x[0]),datasets:[{label:'Frecuencia',data:sorted.map(x=>x[1]),backgroundColor:sorted.map((_,i)=>PALETTE[i%PALETTE.length]),borderRadius:4}]},options:{...chartOpts('Frecuencia'),indexAxis:sorted.length>8?'y':'x'}});
+
+  } else if (mode==='dist_num') {
+    if (!e1){titleEl.textContent='Selecciona una columna numérica';return;}
+    const bins=parseInt(e2||10);
+    const vals=DS.rows.map(r=>parseFloat(r[colIdx(e1)])).filter(v=>!isNaN(v)).sort((a,b)=>a-b);
+    const min=vals[0],max=vals[vals.length-1],range=max-min,step=range/bins||1;
+    const bkts=Array.from({length:bins},(_,i)=>({l:`${(min+i*step).toFixed(1)}–${(min+(i+1)*step).toFixed(1)}`,c:vals.filter(v=>v>=min+i*step&&v<min+(i+1)*step).length}));
+    const avg=vals.reduce((s,v)=>s+v,0)/vals.length;
+    titleEl.textContent=`HISTOGRAMA — ${e1.toUpperCase()}`;
+    showStats([{v:vals.length,l:'n válidos'},{v:avg.toFixed(2),l:'Promedio'},{v:min.toFixed(2),l:'Mínimo'},{v:max.toFixed(2),l:'Máximo'}]);
+    expChart=new Chart(ctx,{type:'bar',data:{labels:bkts.map(b=>b.l),datasets:[{label:e1,data:bkts.map(b=>b.c),backgroundColor:'rgba(232,197,71,0.7)',borderRadius:3}]},options:chartOpts('Frecuencia')});
+
+  } else if (mode==='num_by_cat') {
+    if (!e1||!e2){titleEl.textContent='Selecciona columna numérica y categoría';return;}
+    const fn=e3||'sum';
+    const ci=colIdx(e1),ci2=colIdx(e2);
+    const agg={};
+    DS.rows.forEach(r=>{
+      const k=String(r[ci2]??'').slice(0,35)||'(vacío)';
+      const v=parseFloat(r[ci]);
+      if (!agg[k]) agg[k]={sum:0,count:0,vals:[]};
+      if (!isNaN(v)){agg[k].sum+=v;agg[k].count++;agg[k].vals.push(v);}
+    });
+    const fnVal=x=>fn==='sum'?x.sum:fn==='avg'?x.sum/x.count:fn==='count'?x.count:fn==='max'?Math.max(...x.vals):Math.min(...x.vals);
+    const sorted=Object.entries(agg).map(([k,x])=>({k,v:fnVal(x)})).sort((a,b)=>b.v-a.v);
+    titleEl.textContent=`${fn.toUpperCase()} DE ${e1.toUpperCase()} POR ${e2.toUpperCase()}`;
+    showStats([{v:sorted.length,l:'Categorías'},{v:(fn==='sum'?sorted.reduce((s,x)=>s+x.v,0):(sorted[0]?.v||0)).toFixed(2),l:fn==='sum'?'Total':'Máximo'}]);
+    expChart=new Chart(ctx,{type:'bar',data:{labels:sorted.map(x=>x.k),datasets:[{label:`${fn}(${e1})`,data:sorted.map(x=>x.v),backgroundColor:sorted.map((_,i)=>PALETTE[i%PALETTE.length]),borderRadius:4}]},options:{...chartOpts(fn+'('+e1+')'),indexAxis:sorted.length>8?'y':'x'}});
+
+  } else if (mode==='scatter') {
+    if (!e1||!e2){titleEl.textContent='Selecciona dos columnas numéricas';return;}
+    const ci1=colIdx(e1),ci2=colIdx(e2),ci3=e3?colIdx(e3):-1;
+    const pts=DS.rows.map(r=>({x:parseFloat(r[ci1]),y:parseFloat(r[ci2]),label:ci3>=0?String(r[ci3]??''):undefined})).filter(p=>!isNaN(p.x)&&!isNaN(p.y)).slice(0,500);
+    titleEl.textContent=`DISPERSIÓN — ${e1.toUpperCase()} VS ${e2.toUpperCase()}`;
+    showStats([{v:pts.length,l:'Puntos'},{v:(pts.reduce((s,p)=>s+p.x,0)/pts.length).toFixed(2),l:'Prom. '+e1},{v:(pts.reduce((s,p)=>s+p.y,0)/pts.length).toFixed(2),l:'Prom. '+e2}]);
+    expChart=new Chart(ctx,{type:'scatter',data:{datasets:[{label:`${e1} vs ${e2}`,data:pts,backgroundColor:'rgba(94,156,245,0.55)',pointRadius:5}]},options:{...chartOpts(),plugins:{legend:{display:false},tooltip:{backgroundColor:'#1e222d',titleColor:'#e8c547',bodyColor:'#e8eaf0',callbacks:{label:c=>e3?`${c.raw.label} (${c.raw.x?.toFixed(2)}, ${c.raw.y?.toFixed(2)})`:`(${c.raw.x?.toFixed(2)}, ${c.raw.y?.toFixed(2)})`}}},scales:{x:{title:{display:true,text:e1,color:'#7a8099'},grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#7a8099',font:{family:'DM Mono',size:9}}},y:{title:{display:true,text:e2,color:'#7a8099'},grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#7a8099',font:{family:'DM Mono',size:9}}}}}});
+
+  } else if (mode==='trend') {
+    if (!e1||!e2){titleEl.textContent='Selecciona columnas de X e Y';return;}
+    const fn=e3||'sum';
+    const ci=colIdx(e1),ci2=colIdx(e2);
+    const agg={};
+    DS.rows.forEach(r=>{
+      const k=String(r[ci]??'').slice(0,30)||'(vacío)';
+      const v=parseFloat(r[ci2]);
+      if (!agg[k]) agg[k]={sum:0,count:0,vals:[]};
+      if (!isNaN(v)){agg[k].sum+=v;agg[k].count++;agg[k].vals.push(v);}
+    });
+    const keys=Object.keys(agg).sort();
+    const fnVal=x=>fn==='sum'?x.sum:fn==='avg'?x.sum/x.count:x.count;
+    const vals=keys.map(k=>fnVal(agg[k]));
+    titleEl.textContent=`TENDENCIA — ${fn.toUpperCase()}(${e2.toUpperCase()}) POR ${e1.toUpperCase()}`;
+    showStats([{v:keys.length,l:'Puntos'},{v:Math.max(...vals).toFixed(2),l:'Máximo'},{v:Math.min(...vals).toFixed(2),l:'Mínimo'},{v:(vals.reduce((s,v)=>s+v,0)/vals.length).toFixed(2),l:'Promedio'}]);
+    expChart=new Chart(ctx,{type:'line',data:{labels:keys,datasets:[{label:`${fn}(${e2})`,data:vals,borderColor:'#e8c547',backgroundColor:'rgba(232,197,71,0.1)',tension:.4,fill:true,pointRadius:4}]},options:chartOpts(fn+'('+e2+')')});
+
+  } else if (mode==='top_n') {
+    if (!e1){titleEl.textContent='Selecciona columna de valor';return;}
+    const topN=parseInt(e3||10);
+    const ci=colIdx(e1),ci2=e2?colIdx(e2):-1;
+    const sorted=[...DS.rows].sort((a,b)=>(parseFloat(b[ci])||0)-(parseFloat(a[ci])||0)).slice(0,topN);
+    const labels=ci2>=0?sorted.map(r=>String(r[ci2]??'').slice(0,30)):sorted.map((_,i)=>'#'+(i+1));
+    const vals=sorted.map(r=>parseFloat(r[ci])||0);
+    titleEl.textContent=`TOP ${topN} — ${e1.toUpperCase()}${e2?' POR '+e2.toUpperCase():''}`;
+    showStats([{v:topN,l:'Posiciones'},{v:vals[0]?.toFixed(2)||'—',l:'Mayor valor'},{v:vals[vals.length-1]?.toFixed(2)||'—',l:'Menor (en top)'},{v:(vals.reduce((s,v)=>s+v,0)/vals.length).toFixed(2),l:'Promedio top'}]);
+    expChart=new Chart(ctx,{type:'bar',data:{labels,datasets:[{label:e1,data:vals,backgroundColor:vals.map((_,i)=>i===0?'#e8c547':PALETTE[(i+1)%PALETTE.length]),borderRadius:4}]},options:{...chartOpts(e1),indexAxis:topN>6?'y':'x'}});
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// GRAFICADOR
+// ════════════════════════════════════════════════════════════════
+let grafChart=null;
+let grafTipo='bar';
+
+const GRAF_TIPOS=[
+  {id:'bar',icon:'📊',label:'Barras'},{id:'bar_h',icon:'📏',label:'Barras H.'},{id:'line',icon:'📈',label:'Línea'},
+  {id:'area',icon:'🌊',label:'Área'},{id:'pie',icon:'🥧',label:'Pastel'},{id:'doughnut',icon:'🍩',label:'Donut'},
+  {id:'scatter',icon:'✦',label:'Dispersión'},{id:'bubble',icon:'🫧',label:'Burbuja'},{id:'stacked',icon:'📦',label:'Apilado'},{id:'radar',icon:'🕸️',label:'Radar'},
+];
+const GRAF_VARS={
+  bar:[{id:'x',l:'Eje X (categoría)',t:'any'},{id:'y',l:'Eje Y (valor)',t:'num'}],
+  bar_h:[{id:'x',l:'Eje Y (categoría)',t:'any'},{id:'y',l:'Eje X (valor)',t:'num'}],
+  line:[{id:'x',l:'Eje X',t:'any'},{id:'y',l:'Eje Y (valor)',t:'num'}],
+  area:[{id:'x',l:'Eje X',t:'any'},{id:'y',l:'Eje Y (valor)',t:'num'}],
+  pie:[{id:'x',l:'Etiqueta',t:'any'},{id:'y',l:'Valor',t:'num'}],
+  doughnut:[{id:'x',l:'Etiqueta',t:'any'},{id:'y',l:'Valor',t:'num'}],
+  scatter:[{id:'x',l:'Eje X (num)',t:'num'},{id:'y',l:'Eje Y (num)',t:'num'},{id:'label',l:'Etiqueta (opt)',t:'any',opt:true}],
+  bubble:[{id:'x',l:'Eje X (num)',t:'num'},{id:'y',l:'Eje Y (num)',t:'num'},{id:'r',l:'Tamaño (num)',t:'num'}],
+  stacked:[{id:'x',l:'Eje X',t:'any'},{id:'y',l:'Valor',t:'num'},{id:'group',l:'Grupo/Stack',t:'any'}],
+  radar:[{id:'x',l:'Ejes (cat)',t:'any'},{id:'y',l:'Valores (num)',t:'num'}],
+};
+
+function grafInit() {
+  const grid=document.getElementById('tipoGrid');
+  if (!grid.children.length || !grid.querySelector('.tipo-btn')) {
+    grid.innerHTML=GRAF_TIPOS.map(t=>`<div class="tipo-btn${t.id===grafTipo?' active':''}" onclick="grafSetTipo('${t.id}',this)"><span style="font-size:1.3rem;">${t.icon}</span><span style="font-size:0.77rem;">${t.label}</span></div>`).join('');
+  }
+  grafUpdateVars();
+}
+
+function grafSetTipo(tipo,el) {
+  grafTipo=tipo;
+  document.querySelectorAll('.tipo-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  grafUpdateVars();
+  document.getElementById('grafOut').style.display='none';
+}
+
+function grafUpdateVars() {
+  if (!DS.headers.length) return;
+  const nc=numCols(); const cc=catCols(); const allH=DS.headers;
+  const vdefs=GRAF_VARS[grafTipo]||[];
+  document.getElementById('grafVars').innerHTML=vdefs.map(vd=>{
+    const allowed=vd.t==='num'?nc:vd.t==='cat'?cc:allH;
+    const optNone=vd.opt?`<option value="">— (ninguna) —</option>`:`<option value="">— selecciona —</option>`;
+    return `<div style="display:flex;flex-direction:column;gap:4px;"><label style="font-size:0.73rem;color:var(--muted);font-family:'DM Mono',monospace;">${vd.l}</label><select id="gv_${vd.id}" onchange="grafRender()" style="min-width:150px;">${optNone}${allowed.map(h=>`<option value="${h}">${h}</option>`).join('')}</select></div>`;
+  }).join('');
+  document.getElementById('grafOpts').style.display=vdefs.length?'block':'none';
+}
+
+function grafRender() {
+  if (!DS.headers.length) return;
+  const vdefs=GRAF_VARS[grafTipo]||[];
+  const vars={};
+  for (const vd of vdefs) {
+    const sel=document.getElementById(`gv_${vd.id}`);
+    vars[vd.id]=sel?sel.value:'';
+    if (!vd.opt&&!vars[vd.id]) return;
+  }
+  const agg=document.getElementById('grafAgg')?.checked;
+  const maxCats=parseInt(document.getElementById('grafMax')?.value||15)||Infinity;
+  const orden=document.getElementById('grafOrden')?.value||'none';
+
+  if (grafChart){try{grafChart.destroy();}catch(e){}grafChart=null;}
+  document.getElementById('grafOut').style.display='block';
+  const ctx=document.getElementById('grafChart').getContext('2d');
+  let data,options,type=grafTipo;
+
+  if (['bar','bar_h','line','area'].includes(grafTipo)) {
+    let pairs=DS.rows.map((r,_)=>({x:String(r[colIdx(vars.x)]??''),y:parseFloat(r[colIdx(vars.y)])||0})).filter(p=>p.x);
+    if (agg){const ag={};pairs.forEach(p=>{ag[p.x]=(ag[p.x]||0)+p.y;});pairs=Object.entries(ag).map(([x,y])=>({x,y}));}
+    if (orden==='asc') pairs.sort((a,b)=>a.y-b.y);
+    if (orden==='desc') pairs.sort((a,b)=>b.y-a.y);
+    if (maxCats&&pairs.length>maxCats) pairs=pairs.slice(0,maxCats);
+    const isLine=['line','area'].includes(grafTipo);
+    data={labels:pairs.map(p=>p.x),datasets:[{label:vars.y,data:pairs.map(p=>p.y),backgroundColor:isLine?'rgba(232,197,71,0.1)':pairs.map((_,i)=>PALETTE[i%PALETTE.length]),borderColor:isLine?'#e8c547':pairs.map((_,i)=>PALETTE[i%PALETTE.length]),borderWidth:isLine?2:1,fill:grafTipo==='area',tension:.4,borderRadius:isLine?0:4,pointRadius:isLine?4:0}]};
+    type=isLine?'line':'bar';
+    options={...chartOpts(vars.y),...(grafTipo==='bar_h'?{indexAxis:'y'}:{})};
+
+  } else if (['pie','doughnut'].includes(grafTipo)) {
+    const ag={};
+    DS.rows.forEach(r=>{const k=String(r[colIdx(vars.x)]??'').slice(0,30)||'(vacío)';const v=parseFloat(r[colIdx(vars.y)])||0;ag[k]=(ag[k]||0)+v;});
+    let pairs=Object.entries(ag).sort((a,b)=>b[1]-a[1]);
+    if (maxCats&&pairs.length>maxCats){const rest=pairs.slice(maxCats).reduce((s,p)=>s+p[1],0);pairs=[...pairs.slice(0,maxCats),['(otros)',rest]];}
+    data={labels:pairs.map(p=>p[0]),datasets:[{data:pairs.map(p=>p[1]),backgroundColor:pairs.map((_,i)=>PALETTE[i%PALETTE.length]),borderWidth:1}]};
+    type=grafTipo;
+    options={plugins:{legend:{position:'right',labels:{color:'#7a8099',font:{family:'DM Mono',size:9},boxWidth:12}},tooltip:{backgroundColor:'#1e222d',titleColor:'#e8c547',bodyColor:'#e8eaf0'}}};
+
+  } else if (grafTipo==='scatter') {
+    const pts=DS.rows.map(r=>({x:parseFloat(r[colIdx(vars.x)]),y:parseFloat(r[colIdx(vars.y)]),label:vars.label?String(r[colIdx(vars.label)]??''):undefined})).filter(p=>!isNaN(p.x)&&!isNaN(p.y)).slice(0,500);
+    data={datasets:[{label:`${vars.y} vs ${vars.x}`,data:pts,backgroundColor:'rgba(94,156,245,0.6)',pointRadius:5}]};
+    type='scatter';
+    options={...chartOpts(),plugins:{legend:{display:false},tooltip:{backgroundColor:'#1e222d',titleColor:'#e8c547',bodyColor:'#e8eaf0',callbacks:{label:c=>vars.label?`${c.raw.label} (${c.raw.x?.toFixed(2)}, ${c.raw.y?.toFixed(2)})`:`(${c.raw.x?.toFixed(2)}, ${c.raw.y?.toFixed(2)})`}}},scales:{x:{title:{display:true,text:vars.x,color:'#7a8099'},grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#7a8099',font:{family:'DM Mono',size:9}}},y:{title:{display:true,text:vars.y,color:'#7a8099'},grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#7a8099',font:{family:'DM Mono',size:9}}}}};
+
+  } else if (grafTipo==='bubble') {
+    const rVals=DS.rows.map(r=>parseFloat(r[colIdx(vars.r)])||0);
+    const maxR=Math.max(...rVals);
+    const pts=DS.rows.map((r,i)=>({x:parseFloat(r[colIdx(vars.x)]),y:parseFloat(r[colIdx(vars.y)]),r:maxR>0?Math.max(3,(rVals[i]/maxR)*30):5})).filter(p=>!isNaN(p.x)&&!isNaN(p.y)).slice(0,200);
+    data={datasets:[{label:'datos',data:pts,backgroundColor:'rgba(232,197,71,0.5)',borderColor:'#e8c547',borderWidth:1}]};
+    type='bubble';
+    options={...chartOpts(),plugins:{legend:{display:false},tooltip:{backgroundColor:'#1e222d',titleColor:'#e8c547',bodyColor:'#e8eaf0'}}};
+
+  } else if (grafTipo==='stacked') {
+    const xVals=DS.rows.map(r=>String(r[colIdx(vars.x)]??''));
+    const yVals=DS.rows.map(r=>parseFloat(r[colIdx(vars.y)])||0);
+    const gVals=DS.rows.map(r=>String(r[colIdx(vars.group)]??''));
+    const xLabels=[...new Set(xVals.filter(Boolean))];
+    let groups=[...new Set(gVals.filter(Boolean))];
+    if (maxCats&&groups.length>maxCats) groups=groups.slice(0,maxCats);
+    const datasets=groups.map((g,gi)=>({label:g,data:xLabels.map(xl=>{let s=0;DS.rows.forEach((r,ri)=>{if(xVals[ri]===xl&&gVals[ri]===g)s+=yVals[ri];});return s;}),backgroundColor:PALETTE[gi%PALETTE.length]+'cc',stack:'a',borderRadius:2}));
+    data={labels:xLabels,datasets};
+    type='bar';
+    options={...chartOpts(vars.y),scales:{x:{stacked:true,grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#7a8099',font:{family:'DM Mono',size:9}}},y:{stacked:true,grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#7a8099',font:{family:'DM Mono',size:9}}}}};
+
+  } else if (grafTipo==='radar') {
+    const ag={};
+    DS.rows.forEach(r=>{const k=String(r[colIdx(vars.x)]??'').slice(0,30)||'(vacío)';const v=parseFloat(r[colIdx(vars.y)])||0;ag[k]=(ag[k]||0)+v;});
+    let entries=Object.entries(ag);
+    if (maxCats&&entries.length>maxCats) entries=entries.slice(0,maxCats);
+    data={labels:entries.map(e=>e[0]),datasets:[{label:vars.y,data:entries.map(e=>e[1]),borderColor:'#e8c547',backgroundColor:'rgba(232,197,71,0.15)',pointBackgroundColor:'#e8c547'}]};
+    type='radar';
+    options={scales:{r:{grid:{color:'rgba(255,255,255,0.06)'},ticks:{color:'#7a8099',backdropColor:'transparent',font:{size:8}},pointLabels:{color:'#7a8099',font:{size:9}}}},plugins:{legend:{labels:{color:'#7a8099'}},tooltip:{backgroundColor:'#1e222d',titleColor:'#e8c547',bodyColor:'#e8eaf0'}}};
+  }
+
+  document.getElementById('grafTitle').textContent=`${vars.y||''} — ${grafTipo.toUpperCase()}${vars.x?' POR '+vars.x.toUpperCase():''}`;
+  grafChart=new Chart(ctx,{type,data,options});
+
+  const yArr=(data.datasets[0]?.data||[]).map(v=>typeof v==='object'?(v.y||v.r||0):v).filter(v=>!isNaN(v));
+  const sum=yArr.reduce((s,v)=>s+v,0);
+  document.getElementById('grafSummary').innerHTML=yArr.length?`<strong>${yArr.length}</strong> puntos · Suma: <strong>${sum.toLocaleString('es-CO',{maximumFractionDigits:2})}</strong> · Prom: <strong>${(sum/yArr.length).toFixed(2)}</strong> · Mín: <strong>${Math.min(...yArr).toFixed(2)}</strong> · Máx: <strong>${Math.max(...yArr).toFixed(2)}</strong>`:'';
+}
+</script>
+</body>
+</html>
